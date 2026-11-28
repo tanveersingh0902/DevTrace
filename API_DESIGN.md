@@ -241,10 +241,27 @@ and their audit events commit together.
 
 ## Browser authentication and communication
 
-One typed Axios client adds base URL, headers, request ID, and in-memory bearer token. On a
-`401`, it serializes at most one refresh operation and retries the original request once;
-refresh failure clears client auth and routes to login. Access tokens never go in local or
-session storage or URLs.
+The browser posts registration fields and returns to login on 201. Login sends the CSRF
+header and credentials, holds the returned access token in memory, then loads `/auth/me`.
+A reload runs one refresh followed by `/auth/me` before rendering protected content.
+Login redirects accept only known internal dashboard and project paths.
+
+Each protected Axios request gets a request UUID and bearer header. On 401, requests
+in one tab share a refresh promise. A late 401 for an already-replaced token uses the
+new token. Each eligible request can retry once. Cookie endpoints use a separate
+credentialed client with no response retry interceptor. Login, refresh and logout all
+send `X-CSRF-Protection: 1` and acquire the same origin-scoped Web Lock. Different tabs
+may rotate sequentially, each using the browser's most recent HttpOnly cookie. Serve
+one frontend origin per shared cookie. Browsers without Web Locks require a supported
+browser for session access and issue no automatic refresh.
+
+A localStorage marker contains only a sign-in/sign-out flag and random change ID.
+Storage events invalidate other tabs. Requests check the marker and their in-memory
+session generation before returning data or retrying. A failed or ambiguous refresh
+blocks further automatic rotation until explicit login. A logout immediately clears
+the current view and propagates invalidation when its lock is acquired. Network failure
+shows that server revocation is unconfirmed. Access tokens and passwords stay out of
+persistent storage and URLs. Explicitly requested user data lives in component memory.
 
 Access tokens are short-lived JWT JSON responses. Refresh tokens are opaque, server-hashed,
 rotated `HttpOnly`, `Secure`, `SameSite` cookies scoped to the common auth path. Login uses

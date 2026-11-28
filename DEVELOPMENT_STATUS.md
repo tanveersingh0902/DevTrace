@@ -1,7 +1,37 @@
 # Development Status
 
-Updated November 28, 2026. Phase 2 Milestone 3 is implemented on
-`feature/project-rbac` and awaits manual review before Milestone 4.
+Updated November 28, 2026. M2 merged in PR #3 and M3 in PR #10. Phase 2
+Milestone 4 is implemented on `feature/frontend-auth`. Manual acceptance and
+hosted CI are pending.
+
+## Phase 2 Milestone 4 verification
+
+The clean baseline was 64 backend and two frontend tests. The audit found all
+required endpoints in the existing API. The browser shell previously served a
+public static dashboard and Axios supplied only request IDs. M4 reuses the shell,
+router and installed dependencies. The browser uses the actual register, login,
+refresh, logout, current-user, project, membership and transfer contracts.
+
+| Local Windows check | Observed result |
+| --- | --- |
+| Complete backend pytest suite with PostgreSQL | 64 passed, zero skipped. One existing Starlette/HTTPX deprecation warning. |
+| Vitest and React Testing Library | 18 passed, covering routes, forms, sessions, retry handling, project mutations and role-aware controls. |
+| TypeScript and Vite production build | Passed. |
+| Alembic | Upgraded a fresh disposable schema to `20261128_0004` and reported no new upgrade operations. Existing round-trip tests passed. |
+| Actual Chrome over HTTPS | Two registered users signed in, created and listed a project, exercised nonmember denial and viewer access, and added a member. Simultaneous two-tab restoration succeeded. Logout cleared both tabs and the refresh cookie. A subsequent protected navigation returned to login. |
+| Cookie inspection | Verified HttpOnly, Secure, SameSite=Strict and Path=/api/v1/auth. The cookie was inaccessible to page JavaScript. |
+| Responsive layout | Member view fit a 390px viewport. Desktop screenshots captured at 1280 × 850. |
+
+The Chrome run used an isolated profile that trusted the key of a temporary localhost
+certificate. The test API used a disposable PostgreSQL schema. This exercised TLS
+without installing a development CA into the workstation trust store. The README's
+interactive mkcert setup and other browser engines still need manual verification.
+Ownership transfer, role mutation, deletion confirmation and network-failure paths
+were exercised in automated component or API tests.
+
+[Registration](docs/screenshots/m4/registration.png) · [Login](docs/screenshots/m4/login.png) ·
+[Dashboard](docs/screenshots/m4/dashboard.png) · [Project](docs/screenshots/m4/project.png) ·
+[Members](docs/screenshots/m4/members.png) · [Manual acceptance](docs/PHASE_2_MILESTONES.md#manual-browser-acceptance)
 
 ## Phase 2 Milestone 3 verification
 
@@ -172,10 +202,9 @@ $env:TEST_DATABASE_URL = 'postgresql+psycopg://devtrace_test@127.0.0.1:55432/dev
 ## Remaining milestones and verification gate
 
 1. **Milestone 1: registration foundation** - implemented, tests passed, awaiting user verification.
-2. **Milestone 2: authentication sessions** - implemented and locally verified. Manual review pending.
-3. **Milestone 3: project access** - implemented and locally verified. Manual review pending.
-4. **Milestone 4: browser flows and Phase 2 verification** - not started. Auth pages/context,
-   protected routes, dashboard/create project/logout, component tests and full exit checks.
+2. **Milestone 2: authentication sessions** - merged in PR #3.
+3. **Milestone 3: project access** - merged in PR #10.
+4. **Milestone 4: browser flows and Phase 2 verification** - implemented and locally verified. Maintainer acceptance pending.
 
 Implementation decisions and each important file are explained in
 [docs/PHASE_2_MILESTONES.md](docs/PHASE_2_MILESTONES.md). Registration's duplicate response

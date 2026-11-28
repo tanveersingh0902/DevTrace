@@ -11,7 +11,7 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## What works today
 
-- A React dashboard shell with routing, reusable components, and an empty project state.
+- A browser workspace with registration, sign-in, a paginated project dashboard, project settings, membership controls and ownership transfer.
 - A FastAPI service with liveness (`/health`), PostgreSQL readiness (`/ready`), version metadata (`/api/v1`), request IDs, and structured errors.
 - Account registration at `POST /api/v1/auth/register`. It normalizes email addresses, enforces uniqueness in PostgreSQL, hashes passwords with Argon2id, and commits the account and audit event together. PostgreSQL also stores the per-client registration limit.
 - Authenticated API sessions with JWT access, refresh rotation, logout, and current-user lookup. [Session API and walkthrough](API_DESIGN.md#authentication-sessions)
@@ -21,7 +21,7 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## Planned features and roadmap
 
-Phase 0, Phase 1, and Phase 2 Milestones 1 through 3 are implemented. Milestone 3 is ready for manual review. Browser authentication and project screens belong to Milestone 4. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
+Phase 2 Milestones 1–3 are merged. Milestone 4 is implemented locally and awaits manual acceptance. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
 
 ## Stack and architecture
 
@@ -32,12 +32,13 @@ Phase 0, Phase 1, and Phase 2 Milestones 1 through 3 are implemented. Milestone 
 | Persistence | PostgreSQL, SQLAlchemy 2, psycopg 3, Alembic |
 | Verification | pytest, Vitest, React Testing Library, TypeScript compiler |
 
-The backend is a modular monolith. The diagram shows the implemented registration path. Registration is currently available through the API. The browser's dashboard is a separate entry point.
+The backend is a modular monolith. Both the browser and API clients use the same registration service.
 
 ```mermaid
 flowchart LR
     Browser["Browser"] --> UI["React dashboard"]
-    Client["API client"] --> Route["FastAPI registration route"]
+    UI --> Route["FastAPI registration route"]
+    Client["API client"] --> Route
     Route --> Limit["Rate limit service"]
     Route --> Register["Registration service"]
     Limit --> Repo["Repositories"]
@@ -95,7 +96,7 @@ Edit the root `.env` before starting the API. Use a URL-encoded password in the 
 | `CORS_ORIGINS` | Comma-separated browser origins, default `http://localhost:5173` |
 | `DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW` | SQLAlchemy pool capacity and additional connections, default 5 and 10 |
 | `REGISTRATION_RATE_LIMIT`, `REGISTRATION_RATE_WINDOW_SECONDS` | Registration attempts per client and window, default 5 per 3,600 seconds |
-| `VITE_API_BASE_URL` | Public API origin compiled into the frontend, default `http://localhost:8000`. Set in the frontend shell or `frontend/.env.local` before starting or building Vite. |
+| `VITE_API_BASE_URL` | Optional public HTTPS API origin compiled into the frontend. The default uses the browser origin. The local Vite server forwards `/api` to FastAPI on loopback. |
 
 ### Migrate and start the backend
 
@@ -103,7 +104,9 @@ Edit the root `.env` before starting the API. Use a URL-encoded password in the 
 $python = '.\backend\.venv\Scripts\python.exe'
 & $python -m alembic -c backend/alembic.ini upgrade head
 & $python -m alembic -c backend/alembic.ini current
-& $python -m uvicorn app.main:app --app-dir backend --reload --no-proxy-headers
+$env:CORS_ORIGINS = 'https://localhost:5173'
+$env:JWT_SIGNING_SECRET = & $python -c "import secrets; print(secrets.token_urlsafe(48))"
+& $python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload --no-proxy-headers
 ```
 
 Alembic creates the users, audit events, and rate-limit tables. The local startup command uses the peer address for rate limiting. In a second PowerShell window, open `http://localhost:8000/docs` or check the running API.
@@ -113,11 +116,7 @@ Invoke-RestMethod http://localhost:8000/health
 Invoke-RestMethod http://localhost:8000/ready
 ```
 
-For login, generate a private signing key in the API process environment before starting the server. Use the same value for every worker and persist it in your deployment secret store. The example environment lists lifetime, issuer, audience, and rate-limit settings. Use HTTPS for a client exercising the Secure refresh cookie.
-
-```powershell
-$env:JWT_SIGNING_SECRET = python -c "import secrets; print(secrets.token_urlsafe(48))"
-```
+The local startup command generates a signing key for that server run. Keep a stable private signing key in your deployment secret store across restarts and workers.
 
 To try registration, submit an example account to the local API.
 
@@ -132,15 +131,34 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/v1/auth/register -
 
 A successful request returns HTTP 201 with public user fields. Duplicate emails return 409, invalid fields return 422, and exhausted rate limits return 429 with `Retry-After`.
 
-### Start the frontend
+### Start the browser workspace over HTTPS
 
-From the repository root in a separate terminal, run the following commands and open `http://localhost:5173`.
+Use a recent Chrome, Edge, Firefox or Safari with Web Locks and first-party storage
+available. The frontend and API share one public origin. Vite terminates TLS and
+proxies `/api` to the loopback-only FastAPI process from the preceding section.
+Keep `VITE_API_BASE_URL` unset for this setup. Open the site consistently as
+`https://localhost:5173` so the cookie, Web Lock and trusted origin match.
+
+From the repository root in a second PowerShell window, use an installed `mkcert`
+to create a trusted localhost certificate. On a new workstation with WinGet, install
+the tool with `winget install --id FiloSottile.mkcert -e` and reopen PowerShell.
+The first-time `mkcert -install` step adds the local development CA to your trust store.
+Keep its private key on the workstation. [mkcert documentation](https://github.com/FiloSottile/mkcert) · [WinGet package](https://github.com/microsoft/winget-pkgs/tree/master/manifests/f/FiloSottile/mkcert)
 
 ```powershell
+New-Item -ItemType Directory -Force .local/tls | Out-Null
+mkcert -install
+mkcert -cert-file .local/tls/localhost.pem -key-file .local/tls/localhost-key.pem localhost
+$env:DEVTRACE_TLS_CERT = (Resolve-Path .local/tls/localhost.pem).Path
+$env:DEVTRACE_TLS_KEY = (Resolve-Path .local/tls/localhost-key.pem).Path
 Set-Location frontend
 npm.cmd ci
 npm.cmd run dev
 ```
+
+For subsequent starts, set the two TLS paths and run the dev server. Visit
+`https://localhost:5173/register`. The account menu shows the signed-in user's UUID
+for direct membership assignment. [Manual browser checklist](docs/PHASE_2_MILESTONES.md#manual-browser-acceptance)
 
 ## Verification
 
