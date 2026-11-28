@@ -17,9 +17,11 @@ Tracing a request through an unfamiliar repository often means following imports
 - Authenticated API sessions with JWT access, refresh rotation, logout, and current-user lookup. [Session API and walkthrough](API_DESIGN.md#authentication-sessions)
 - Alembic migrations and PostgreSQL integration tests for registration, concurrency, audit rollback, rate limiting, and migration round trips.
 
+- Authenticated project creation, membership management and ownership transfer. [Project API and walkthrough](API_DESIGN.md#project-management)
+
 ## Planned features and roadmap
 
-Phase 0, Phase 1, and Phase 2 Milestones 1 and 2 are implemented. Login, refresh, logout, and current-user lookup are ready for manual verification. Later Phase 2 milestones cover project access, roles, and browser authentication. Repository intake, static analysis, graph exploration, and grounded AI are planned in subsequent phases. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
+Phase 0, Phase 1, and Phase 2 Milestones 1 through 3 are implemented. Milestone 3 is ready for manual review. Browser authentication and project screens belong to Milestone 4. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
 
 ## Stack and architecture
 

@@ -6,6 +6,8 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Added
 
+- Project and membership APIs with four project roles, atomic ownership transfer and audited authorization failures. Revision `20261128_0004` enforces one owner per project.
+
 - Login, current-user lookup, rotating refresh cookies, session revocation and replay detection backed by PostgreSQL. Migration `20261128_0003` adds refresh families and token history.
 
 - React dashboard shell and FastAPI foundation with liveness, database readiness, and API metadata endpoints.

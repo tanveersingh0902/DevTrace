@@ -107,19 +107,37 @@ session ID, issuer/audience, token type, issued/expiry. Logout revokes the curre
 the reusable current-user dependency checks session ownership, expiry, revocation, and active user status on each protected request. Account and password management are planned. Every project/run/file/graph/source/AI action
 has service-layer resource membership enforcement.
 
-Phase 2's requested roles replace the original Editor design. This matrix is planned for
-Milestone 3; analysis and AI actions remain in their later phases.
+### Project permissions
 
-| Role | Configure project | Delete project | Start/cancel analysis | Read/ask AI | Manage members |
-| --- | --- | --- | --- | --- | --- |
-| Owner | Yes | Yes | Yes | Yes | All non-owner memberships |
-| Admin | Yes | No | Yes | Yes | Member/Viewer only |
-| Member | No | No | Yes | Yes | No |
-| Viewer | No | No | No | Yes | No |
+| Operation | OWNER | ADMIN | MEMBER | VIEWER |
+| --- | --- | --- | --- | --- |
+| Create a separate project or list own projects | Yes | Yes | Yes | Yes |
+| Read this project or list its members | Yes | Yes | Yes | Yes |
+| Update project name or description | Yes | Yes | No | No |
+| Add, change or remove MEMBER/VIEWER | Yes | Yes | No | No |
+| Add, promote, demote or remove ADMIN | Yes | No | No | No |
+| Assign, demote or remove OWNER through membership routes | No | No | No | No |
+| Transfer ownership to an existing active member | Yes | No | No | No |
+| Delete project | Yes | No | No | No |
 
-Each project has exactly one owner. Ownership transfer is outside the initial membership
-API; no membership mutation may remove or demote the owner. Admins cannot grant Admin or
-Owner, or change another Admin. All enforcement belongs in backend services.
+Any authenticated active user can create a project, including users with zero memberships.
+MEMBER is the intended minimum for future analysis operations. VIEWER has read-only
+access within the project.
+
+The route dependency binds the authenticated user, request ID and database session to the
+project service. Its `require` method verifies resource membership and a minimum role.
+List queries filter on the caller's membership before pagination. Scoped reads share a
+project row lock. Writes acquire an exclusive row lock and read the caller's membership
+again under PostgreSQL READ COMMITTED. All role checks, changes and success audit events
+share the transaction opened by authentication. Denials roll back before writing their
+own audit event. The membership policy checks both the target's current and requested
+role. Future resource handlers should resolve their parent project and call the same
+service guard within the transaction that reads or changes the resource.
+
+Ownership transfer verifies the recipient, demotes the owner to ADMIN, flushes, promotes
+the recipient, records both user identifiers and commits. Waiting writers recheck their
+authority after the transfer. The unique index and deferred database checks also protect
+ownership at commit. [Database relationships](DATABASE_DESIGN.md#milestone-3-schema)
 
 ## Security and scaling
 

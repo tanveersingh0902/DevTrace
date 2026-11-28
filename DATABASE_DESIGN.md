@@ -52,6 +52,27 @@ digest remains available for replay detection throughout the family's lifetime.
 Downgrading to `20261117_0002` drops both tables and invalidates all sessions.
 There is no scheduled history cleanup in this milestone.
 
+## Milestone 3 schema
+
+Revision `20261128_0004` adds projects and project memberships. Both tables record
+timezone-aware creation and update times. The composite membership primary key prevents
+duplicate assignments. A user-first index supports project listing. A partial unique
+index allows one OWNER per project. Deferred constraint triggers check the lower bound
+at commit when a project is created or its owner membership changes.
+
+```mermaid
+erDiagram
+    USERS ||--o{ PROJECT_MEMBERSHIPS : holds
+    PROJECTS ||--|{ PROJECT_MEMBERSHIPS : contains
+    USERS ||--o{ AUDIT_EVENTS : acts
+```
+
+Each project has exactly one OWNER among its memberships. A user deletion is restricted
+while memberships exist. Project deletion cascades to its memberships. Audit rows keep a
+nullable, indexed project UUID as historical context, including after deletion or a
+denied lookup. Downgrading this revision drops project data and the audit project column.
+Existing users, sessions, token history and other audit fields survive.
+
 ## Data rules
 
 - PostgreSQL is authoritative for product and analysis state.
@@ -68,8 +89,8 @@ There is no scheduled history cleanup in this milestone.
 | `users` | ID, normalized unique email, password hash, display name, active flag, timestamps |
 | `refresh_sessions` | Family/session UUID, user ID, creation, expiry and revocation time |
 | `refresh_tokens` | Unique refresh digest, family ID, creation and consumption time |
-| `projects` | ID, owner ID, name, slug, description, archive/timestamps; unique owner+slug |
-| `project_memberships` | Project/user IDs, role, created timestamp; unique project+user |
+| `projects` | UUID, required name (120 characters), optional description (2,000), timestamps |
+| `project_memberships` | Project/user foreign keys form the primary key, role check, timestamps |
 | `repository_sources` | Project ID, source type, canonical URL, default ref, active state; no plaintext credential |
 | `analysis_runs` | Project/source/requester IDs, status, commit SHA/content digest, analyzer version, counts, times, safe failure fields |
 | `analysis_jobs` | Unique run ID, state, attempts, lease owner/expiry, availability/start/finish/cancel/error fields |
@@ -85,7 +106,7 @@ There is no scheduled history cleanup in this milestone.
 ```mermaid
 erDiagram
   USERS ||--o{ REFRESH_SESSIONS : owns
-  USERS ||--o{ PROJECTS : owns
+  %% Ownership is the unique OWNER membership.
   PROJECTS ||--o{ PROJECT_MEMBERSHIPS : has
   USERS ||--o{ PROJECT_MEMBERSHIPS : joins
   PROJECTS ||--o{ REPOSITORY_SOURCES : configures
