@@ -22,14 +22,14 @@ out of scope. Preserve the modular monolith and use local PostgreSQL and Alembic
 - Argon2id uses the explicit RFC 9106 low-memory profile through `argon2-cffi`:
   [official API reference](https://argon2-cffi.readthedocs.io/en/stable/api.html).
 - Audit insertion shares the user transaction. The audit schema has no free-form
-  sensitive payload; project audit columns will be added with a later migration.
+  sensitive payload. Milestone 3 adds project context and retains audit history after deletion.
 - A small PostgreSQL table provides atomic shared rate limiting without adding Redis
   or a process-local budget that resets whenever workers restart.
 - Public errors omit Pydantic input/context and arbitrary exception text. Unexpected
   exceptions are handled before ASGI middleware can re-raise them into server logs.
   Logs retain the error class and request ID. SQLAlchemy hides bound parameters.
 - The requested Owner/Admin/Member/Viewer roles supersede the original Editor design.
-  Their planned permissions are in `ARCHITECTURE.md`; Milestone 1 does not implement RBAC.
+  Milestone 3 implements the [project permission matrix](../ARCHITECTURE.md#project-permissions).
 
 ## Milestone 1 file guide
 
@@ -64,9 +64,9 @@ out of scope. Preserve the modular monolith and use local PostgreSQL and Alembic
 
 - [x] Login and JWT claims/signature/type/expiry validation tested.
 - [x] Refresh rotation, concurrent refresh, replay detection and revocation tested.
-- [ ] Project CRUD and Owner/Admin/Member/Viewer permission matrix tested.
-- [ ] Cross-project access denied at backend boundaries.
-- [ ] Required authentication/project/membership audit events tested.
+- [x] Project CRUD and Owner/Admin/Member/Viewer permission matrix tested.
+- [x] Cross-project access denied at backend boundaries.
+- [x] Required authentication/project/membership audit events tested.
 - [ ] Browser register/login/protected routes/dashboard/create/logout flows tested.
 - [ ] All scoped backend and frontend tests pass, with PostgreSQL tests enabled.
 - [ ] User has verified each milestone and final status accurately reflects completion.

@@ -5,6 +5,13 @@ from sqlalchemy.orm import Session
 from app.models import AuditEvent, RefreshSession
 
 
+def record_project_event(session: Session, event: str, actor_id: UUID, project_id: UUID,
+                         request_id: str, member_id: UUID | None = None) -> None:
+    session.add(AuditEvent(actor_id=actor_id, event_type=event, project_id=project_id,
+                           target_type="project_member" if member_id else "project",
+                           target_id=member_id or project_id, request_id=request_id))
+
+
 def record_auth_event(session: Session, event: str, request_id: str,
                       family: RefreshSession | None = None) -> None:
     session.add(AuditEvent(

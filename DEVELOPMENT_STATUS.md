@@ -1,7 +1,29 @@
 # Development Status
 
-Updated November 28, 2026. Phase 2 Milestone 2 is implemented on
-`feature/auth-sessions` and awaits manual verification before Milestone 3.
+Updated November 28, 2026. Phase 2 Milestone 3 is implemented on
+`feature/project-rbac` and awaits manual review before Milestone 4.
+
+## Phase 2 Milestone 3 verification
+
+The initial working tree was clean. The audit found existing bearer/session validation,
+request-scoped SQLAlchemy sessions, structured problem responses, transactional audit
+events and a native PostgreSQL CI job. Authentication already starts a transaction
+when looking up the session. Project writes use that transaction. The earlier design
+sketched an owner column and a slug. The implemented API uses project UUIDs and keeps
+ownership exclusively in memberships.
+
+| Local Windows check | Result |
+| --- | --- |
+| Baseline backend suite with PostgreSQL | 47 passed |
+| Final backend suite with PostgreSQL | 64 passed, zero skipped, one existing Starlette/HTTPX deprecation warning |
+| Migration round trips and drift | Upgraded to `20261128_0004`, downgraded and upgraded in disposable schemas, and passed Alembic metadata checks. Existing users and session access survived the M3 round trip. |
+| TypeScript, Vitest, Vite production build | Type check passed, 2 tests passed, production build passed |
+
+The repository defines no dedicated lint or formatting command. Hosted CI and manual
+acceptance are pending. [Reproduce local checks](README.md#verification) ·
+[Manual API walkthrough](API_DESIGN.md#manual-walkthrough) ·
+[Permission matrix](ARCHITECTURE.md#project-permissions) ·
+[Schema and ER diagram](DATABASE_DESIGN.md#milestone-3-schema)
 
 ## Phase 2 Milestone 2 verification
 
@@ -151,8 +173,7 @@ $env:TEST_DATABASE_URL = 'postgresql+psycopg://devtrace_test@127.0.0.1:55432/dev
 
 1. **Milestone 1: registration foundation** - implemented, tests passed, awaiting user verification.
 2. **Milestone 2: authentication sessions** - implemented and locally verified. Manual review pending.
-3. **Milestone 3: project access** - not started. Project CRUD/ownership, memberships,
-   Owner/Admin/Member/Viewer backend enforcement, project/membership audit and denial tests.
+3. **Milestone 3: project access** - implemented and locally verified. Manual review pending.
 4. **Milestone 4: browser flows and Phase 2 verification** - not started. Auth pages/context,
    protected routes, dashboard/create project/logout, component tests and full exit checks.
 

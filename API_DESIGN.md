@@ -2,17 +2,17 @@
 
 **Base path:** `/api/v1`
 **Format:** HTTPS JSON, UTF-8
-**Status:** `/health`, `/ready`, `/api/v1` metadata, and the registration, login, refresh, logout, and current-user routes are
-implemented. All other feature endpoints below remain planned.
+**Status:** Health, readiness, version metadata, authentication, project and membership
+routes are implemented. Repository, analysis, graph and AI routes are planned.
 
 ## Conventions
 
 - JSON uses `snake_case`; IDs are UUID strings; dates are RFC 3339 UTC.
 - Protected calls use `Authorization: Bearer <access-token>`.
 - Lists use opaque `cursor` and `limit` (default 50, maximum 100), returning `items` and
-  `next_cursor`.
-- Clients may send `X-Request-ID`; APIs return it. Duplicate-creating mutations accept an
-  `Idempotency-Key`.
+  `next_cursor`. Pass the returned cursor back unchanged.
+- Clients may send `X-Request-ID` and APIs return it. Idempotency keys are planned for
+  analysis creation. Retrying project creation can create a second project.
 - Graph calls require bounded depth, filters, and node/edge limits; unbounded traversal is
   rejected.
 - Errors use problem-details fields: `type`, `title`, `status`, `detail`, `code`,
@@ -35,7 +35,9 @@ implemented. All other feature endpoints below remain planned.
 | `GET`, `POST` | `/projects` | Authenticated | List/create projects |
 | `GET`, `PATCH` | `/projects/{project_id}` | Viewer / Admin | Read/update project |
 | `DELETE` | `/projects/{project_id}` | Owner | Delete project (retention rules apply) |
-| `GET`, `POST` | `/projects/{project_id}/members` | Viewer / Admin | List/add or change membership |
+| `GET`, `POST` | `/projects/{project_id}/members` | Viewer / Admin | List/add memberships |
+| `PATCH` | `/projects/{project_id}/members/{user_id}` | Admin | Change permitted roles |
+| `POST` | `/projects/{project_id}/transfer-ownership` | Owner | Transfer to an existing active member |
 | `DELETE` | `/projects/{project_id}/members/{user_id}` | Admin | Remove member within role restrictions |
 | `GET`, `POST` | `/projects/{project_id}/repository-sources` | Viewer / Admin | List/register safe source metadata |
 | `PATCH` | `/projects/{project_id}/repository-sources/{source_id}` | Admin | Update safe source configuration |
@@ -104,13 +106,72 @@ keys, not an anonymization guarantee.
 invalid values are replaced with a generated UUID. Neither validation nor unexpected
 error responses/logs include request bodies, SQL parameter values, or exception messages.
 
-### Planned project and analysis behavior
+## Project management
 
-Roles are Owner, Admin, Member and Viewer. Minimum roles in the table follow the matrix
-in `ARCHITECTURE.md`; Admin membership operations are restricted to Member/Viewer, while
-only the Owner manages Admins. Nonmembers will receive resource-safe denial responses.
+All paths below follow `/api/v1` and require a bearer token. Every call checks the
+user and session in PostgreSQL. Each project has its own roles.
 
-Project responses include ID, name, slug, description, current role, and timestamps.
+| Method and path | Request body | Success |
+| --- | --- | --- |
+| POST /projects | `{"name":"Atlas","description":"Shared tools"}` | 201 project with creator role OWNER |
+| GET /projects | — | 200 page of caller's projects |
+| GET /projects/{id} | — | 200 project with caller's role |
+| PATCH /projects/{id} | `{"description":null}` | 200 updated project |
+| DELETE /projects/{id} | — | 204 empty |
+| GET /projects/{id}/members | — | 200 page of memberships |
+| POST /projects/{id}/members | `{"user_id":"<registered-user-uuid>","role":"VIEWER"}` | 201 membership |
+| PATCH /projects/{id}/members/{user_id} | `{"role":"MEMBER"}` | 200 membership |
+| DELETE /projects/{id}/members/{user_id} | — | 204 empty |
+| POST /projects/{id}/transfer-ownership | `{"user_id":"<existing-member-uuid>"}` | 200 recipient membership with OWNER role |
+
+Example project list response:
+
+```json
+{"items":[{"id":"874abdfa-185d-4911-a811-32a25fbe5778","name":"Atlas","description":"Shared tools","role":"OWNER","created_at":"2026-11-28T10:00:00Z","updated_at":"2026-11-28T10:00:00Z"}],"next_cursor":null}
+```
+
+Both lists accept `limit` (1–100, default 50) and `cursor`. Pages sort by ascending
+project UUID or member user UUID. A null cursor ends the list. Each page reflects
+current memberships. Membership responses contain only project ID, user ID, role and
+timestamps. Names are trimmed, required and limited to 120 characters. Descriptions
+allow 2,000 characters. PATCH accepts either or both fields. An explicit null clears
+the description. Unexpected body fields return 422.
+
+Assignment takes immediate effect. A registered user supplies their UUID privately,
+for example from their own current-user response. Administrators can assign regular
+roles to known active accounts. The API provides no email search, public directory,
+invitation or acceptance workflow. A duplicate assignment returns 409. An unknown
+or inactive assignment target returns 404 after permission checks.
+
+Missing or invalid sessions return 401. A nonmember receives the same 404
+`project_not_found` as a nonexistent project. An existing member with insufficient
+permissions receives 403. A missing target membership returns 404. Self-transfer and
+transfer to an inactive member return 409. Invalid UUIDs, role names and field values
+return 422. Assigning OWNER through ordinary membership routes returns 403.
+
+A transfer changes both memberships in one transaction and records the former owner
+as actor and the recipient as target. Deletion permanently removes the project and
+its memberships in one transaction. Audit history survives. Future source, snapshot
+and job storage will need explicit retention and cleanup rules before those features
+ship. [Permission matrix](ARCHITECTURE.md#project-permissions)
+
+### Manual walkthrough
+
+1. Migrate the local API to head and start it with a signing key as described in the README.
+   Use the local FastAPI `/docs` or an API client. Register two test users and save their
+   UUIDs. Log in to each account with `X-CSRF-Protection: 1` and retain each access token.
+2. Authorize as the first user and create Atlas with the POST body above. Copy the
+   response ID. Confirm the creator is OWNER and the members list contains one entry.
+3. As the second user, list projects and try the Atlas detail URL. Expect an empty list
+   for a fresh account and 404 on the detail URL.
+4. As the owner, add the second UUID as VIEWER. As the viewer, read Atlas (200) and
+   try to edit its name (403). As the owner, change that membership to MEMBER, then
+   transfer ownership to it. Read Atlas with both tokens to confirm OWNER and ADMIN.
+5. Try deletion as the former owner (403), then delete as the new owner (204).
+   Both accounts should now receive 404 on the detail URL.
+
+### Planned analysis behavior
+
 Analysis runs include source reference, status, snapshot identity, analyzer version, counts,
 timestamps, and safe failure information. File/symbol/node/edge responses include run-scoped
 identity, display data, and applicable provenance/evidence.
