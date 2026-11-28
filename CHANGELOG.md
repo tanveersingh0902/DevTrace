@@ -6,6 +6,8 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Added
 
+- Browser registration, sign-in, protected project dashboard, project settings and membership management. HTTPS session restoration serializes refresh across tabs, and logout clears the workspace across tabs.
+
 - Project and membership APIs with four project roles, atomic ownership transfer and audited authorization failures. Revision `20261128_0004` enforces one owner per project.
 
 - Login, current-user lookup, rotating refresh cookies, session revocation and replay detection backed by PostgreSQL. Migration `20261128_0003` adds refresh families and token history.

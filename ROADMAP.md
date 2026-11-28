@@ -1,12 +1,12 @@
 # DevTrace roadmap
 
-DevTrace supports registration, authenticated API sessions and role-based project access. Milestone 3 awaits manual approval before browser work begins.
+The browser workspace supports registration, session restoration and role-aware project access. Phase 2 awaits manual acceptance.
 
 | Phase | Status | Outcome |
 | --- | --- | --- |
 | 0 · Architecture | Complete | System boundaries, API design, data model, and phased delivery plan |
 | 1 · Foundation | Complete | React shell, FastAPI probes and metadata, PostgreSQL migrations, and test harnesses |
-| 2 · Identity and project access | In progress | M1–M3 implemented and locally verified. M4 covers browser flows and phase exit checks. |
+| 2 · Identity and project access | Awaiting acceptance | M1–M3 merged. M4 implemented and verified locally. Manual review and hosted CI pending. |
 | 3 · Repository intake | Planned | Repository source registration, durable jobs, and worker recovery |
 | 4 · Structural analysis | Planned | File and symbol extraction for a first supported language |
 | 5 · Dependency graph | Planned | Persisted graph and bounded explorer API |

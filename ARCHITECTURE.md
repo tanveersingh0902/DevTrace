@@ -1,7 +1,7 @@
 # DevTrace Architecture
 
-**Status:** Architectural source of truth; Phase 2 registration milestone implemented
-**Last updated:** 2026-11-18
+**Status:** Phase 2 browser and backend implementation available for manual acceptance
+**Last updated:** 2026-11-28
 
 ## System boundary
 
@@ -138,6 +138,21 @@ Ownership transfer verifies the recipient, demotes the owner to ADMIN, flushes, 
 the recipient, records both user identifiers and commits. Waiting writers recheck their
 authority after the transfer. The unique index and deferred database checks also protect
 ownership at commit. [Database relationships](DATABASE_DESIGN.md#milestone-3-schema)
+
+## Browser workspace
+
+React Router owns the public login and registration pages and the protected dashboard,
+project overview, settings and member routes. The existing shell, input, card, button
+and page-state components provide shared layout and feedback. Auth state lives outside
+the React tree in a single in-memory store observed through `useSyncExternalStore`.
+Strict Mode mounts share one initialization promise. A pending session displays a
+loading state. User changes unmount protected routes and their project data.
+
+Typed Axios clients in `lib/api-client.ts` separate cookie lifecycle calls from
+authenticated resource requests. Project contracts and operations live in
+`lib/contracts.ts` and `features/projects/api.ts`. Components load data by project
+ID and cursor, discard superseded results, and render actions from the API role.
+The backend independently authorizes each operation. [Session and retry lifecycle](API_DESIGN.md#browser-authentication-and-communication)
 
 ## Security and scaling
 

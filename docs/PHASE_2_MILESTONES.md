@@ -60,6 +60,28 @@ out of scope. Preserve the modular monolith and use local PostgreSQL and Alembic
 | `.env.example`, `.gitignore` | Registration settings and ignored local verification tools/data |
 | Root design/status/README files and this guide | Milestone scope, role design, schema/API contracts and non-Docker run/test instructions |
 
+## Manual browser acceptance
+
+Start the API and Vite with the [Windows HTTPS instructions](../README.md#start-the-browser-workspace-over-https).
+Use two browser profiles for separate accounts, and two tabs of the same profile for session coordination.
+
+1. Open a protected project URL while signed out. Register and verify the success feedback
+   on the login page. Sign in and confirm the intended route is restored.
+2. Visit the dashboard, confirm its real empty state, create a project, then check its
+   details and dashboard entry. Reload in two tabs and confirm both views restore.
+3. Sign in as the second user in a separate profile. Copy their account UUID from the
+   account menu. Before assignment, the project URL should show an unavailable project.
+4. As owner, add that UUID as VIEWER. Verify read access and absence of edit controls.
+   Change the role to ADMIN. Confirm the administrator can edit project details and
+   manage regular members. Check that owner controls appear only to the owner.
+5. Cancel an ownership transfer, then confirm it. Refresh both accounts and check that
+   the original owner is ADMIN. Cancel deletion, then delete the disposable project as
+   its new owner. Confirm that both users lose project access.
+6. Sign out in one tab. Verify the second tab returns to login and that Back and reload
+   cannot reopen the workspace. Check the scoped Secure, HttpOnly cookie in browser
+   tools and confirm browser storage contains only a random session-change marker.
+7. Record the browser and result of this walkthrough before approving Phase 2.
+
 ## Full Phase 2 exit checklist (not yet satisfied)
 
 - [x] Login and JWT claims/signature/type/expiry validation tested.
@@ -67,6 +89,6 @@ out of scope. Preserve the modular monolith and use local PostgreSQL and Alembic
 - [x] Project CRUD and Owner/Admin/Member/Viewer permission matrix tested.
 - [x] Cross-project access denied at backend boundaries.
 - [x] Required authentication/project/membership audit events tested.
-- [ ] Browser register/login/protected routes/dashboard/create/logout flows tested.
-- [ ] All scoped backend and frontend tests pass, with PostgreSQL tests enabled.
+- [x] Browser register/login/protected routes/dashboard/create/logout flows tested.
+- [x] All scoped backend and frontend tests pass, with PostgreSQL tests enabled.
 - [ ] User has verified each milestone and final status accurately reflects completion.
