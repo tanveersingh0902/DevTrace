@@ -1,5 +1,6 @@
 """Import domain models so Alembic sees their metadata."""
 
+from app.models.analysis import AnalysisRun, AnalysisFile, StructuralEntry
 from app.models.audit_event import AuditEvent
 from app.models.auth_rate_limit import AuthRateLimit
 from app.models.base import Base

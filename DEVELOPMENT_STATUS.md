@@ -1,11 +1,14 @@
 # Development Status
 
+## Phase 4 · Structural code analysis
+
+Implemented locally on `feature/structural-analysis` from `7e9c11d`. Revision `20261201_0007` adds structural job inputs, analysis runs, files and entries. Local verification passed 249 backend tests with PostgreSQL and 29 frontend tests, plus TypeScript, the production build, Alembic round trips and a standalone-worker smoke test. [Acceptance and Phase 5 handoff](docs/PHASE_4_MILESTONES.md)
+
 ## Phase 3 Milestones 4–5 · Phase 3 implementation complete
 
 Implemented on `feature/phase-3-completion` from e1a35ff (PR #18). The audited baseline
 passed 208 backend and 18 frontend tests. M4 adds revision `20261130_0006`, durable jobs,
-the worker and reconciliation. M5 adds the browser intake UI. Hosted CI and manual
-browser acceptance are tracked separately and are **pending**.
+the worker and reconciliation. M5 adds the browser intake UI. Hosted CI passed on PR #19, merged at `7e9c11d`. Manual browser acceptance is pending.
 
 | Local Windows check | Observed result |
 | --- | --- |
@@ -23,8 +26,7 @@ backoff, which delayed recovery. Tightened tests found two more. A NULL-permissi
 idempotency CHECK constraint is fixed in revision 0006. A stale history read could
 restart polling of a settled job in the UI. That is fixed and has a regression test.
 
-Not performed: manual browser acceptance (no browser automation was used this session)
-and hosted CI. No Docker, Redis, Celery or RabbitMQ was used. The repository defines no
+Manual browser acceptance remains pending. Hosted CI subsequently passed on PR #19. The repository defines no
 lint or format command. [Acceptance checklist](docs/PHASE_3_MILESTONES.md#phase-3-acceptance-checklist) ·
 [Phase 4 handoff](docs/PHASE_3_MILESTONES.md#phase-4-handoff)
 

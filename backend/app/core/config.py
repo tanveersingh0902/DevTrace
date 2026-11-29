@@ -64,6 +64,11 @@ class Settings(BaseSettings):
     source_processing_seconds: float = Field(default=30, gt=0, le=120)
     source_temp_max_bytes: int = Field(default=160 * 1024 * 1024, ge=1, le=2 * 1024 * 1024 * 1024)
 
+    analysis_max_files: int = Field(default=10000, ge=1, le=100000)
+    analysis_file_bytes: int = Field(default=512 * 1024, ge=1, le=8 << 20)
+    analysis_max_records: int = Field(default=50000, ge=1, le=500000)
+    analysis_memory_mb: int = Field(default=256, ge=32, le=2048)
+    analysis_parse_seconds: float = Field(default=5, gt=0, le=60)
     job_max_attempts: int = Field(default=3, ge=1, le=10)
     job_max_active_per_project: int = Field(default=10, ge=1, le=1000)
     job_lease_seconds: float = Field(default=60, ge=5, le=3600)

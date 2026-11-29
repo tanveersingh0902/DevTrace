@@ -7,8 +7,8 @@ The browser workspace supports registration, session restoration and role-aware 
 | 0 · Architecture | Complete | System boundaries, API design, data model, and phased delivery plan |
 | 1 · Foundation | Complete | React shell, FastAPI probes and metadata, PostgreSQL migrations, and test harnesses |
 | 2 · Identity and project access | Merged | M4 merged through PR #12 with passing hosted CI. |
-| 3 · Repository intake | Implementation complete | Registration, GitHub acquisition, ZIP snapshots, durable jobs and workers, and the browser intake UI are implemented and locally verified. Hosted CI and manual acceptance are pending. [Milestone gates](docs/PHASE_3_MILESTONES.md#phase-3-acceptance-checklist) |
-| 4 · Structural analysis | Planned | File and symbol extraction for a first supported language |
+| 3 · Repository intake | Merged | PR #19 passed hosted CI. Manual browser acceptance is tracked separately. [Milestone gates](docs/PHASE_3_MILESTONES.md#phase-3-acceptance-checklist) |
+| 4 · Structural analysis | Implemented locally | Versioned JS, JSX, TS and TSX analysis of immutable snapshots. [Output contract](docs/PHASE_4_MILESTONES.md) |
 | 5 · Dependency graph | Planned | Persisted graph and bounded explorer API |
 | 6 · Architecture explorer | Planned | Interactive graph navigation, filters, and source details |
 | 7 · Execution flows | Planned | Static call and route-to-handler relationships with evidence |
@@ -19,5 +19,5 @@ OS-1 adds the repository's open-source foundation alongside Phase 2. For verific
 
 M2 merged through PR #16 and M3 through PR #18. M4 adds PostgreSQL-backed jobs and
 workers with leases, fencing, retries, cancellation and storage reconciliation. M5 adds
-project-scoped repository intake in the browser. Phase 4 has not started.
+project-scoped repository intake in the browser. Phase 4 consumes the published snapshots.
 [Phase 4 handoff](docs/PHASE_3_MILESTONES.md#phase-4-handoff)

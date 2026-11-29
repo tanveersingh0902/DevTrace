@@ -58,9 +58,7 @@ rejection are tested; workers never execute repository code.
 
 ## Phase 4 — First-language structural analysis
 
-Choose one initial language (TypeScript/JavaScript recommended), then add Tree-sitter
-adapter, discovery/limits, parser diagnostics, file/module/symbol extractors, provenance,
-and fixture repositories.
+The Tree-sitter adapter indexes JavaScript, JSX, TypeScript and TSX with manifest verification, bounded parsing, diagnostics and byte-level provenance. [Implementation and acceptance](docs/PHASE_4_MILESTONES.md)
 
 Exit: immutable completed runs store structural output; malformed, ignored, unsupported,
 and expected fixture extraction behavior is tested.
