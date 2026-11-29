@@ -1,5 +1,24 @@
 # Development Status
 
+## Phase 3 Milestone 1 · November 29, 2026
+
+Repository registration is implemented on `feature/repository-management`. The
+audit found a clean branch, migrations through 0004, working bearer sessions,
+project-scoped RBAC, atomic audit writes and a role-aware frontend. The baseline
+passed 64 backend and 18 frontend tests. Phase 2 M4 manual acceptance and hosted CI
+were still pending in the recorded history. Existing Docker files predate this work.
+
+The completed local suite passed 113 backend tests, including 51 PostgreSQL tests,
+and all 18 frontend tests. TypeScript and the production build passed. Alembic CLI
+upgrade, downgrade to 0004, re-upgrade and check passed in a random schema in
+the disposable test database. The database-specific regressions also verified
+project membership and session access after the migration round trip.
+Pytest emitted one existing Starlette TestClient deprecation warning. The repository
+defines no dedicated lint or format command. Hosted CI and maintainer review are pending.
+[Milestone gates and manual verification](docs/PHASE_3_MILESTONES.md)
+
+## Phase 2 history
+
 Updated November 28, 2026. M2 merged in PR #3 and M3 in PR #10. Phase 2
 Milestone 4 is implemented on `feature/frontend-auth`. Manual acceptance and
 hosted CI are pending.
@@ -211,5 +230,4 @@ Implementation decisions and each important file are explained in
 uses generic wording but remains distinguishable by status; mailbox verification is not
 implemented. No session is created by registration.
 
-Work stops here for user verification. Phase 2 is not declared complete. No Phase 3 work
-has started.
+Phase 2 manual acceptance was pending at this checkpoint.

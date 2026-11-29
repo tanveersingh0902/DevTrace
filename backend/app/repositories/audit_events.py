@@ -12,6 +12,12 @@ def record_project_event(session: Session, event: str, actor_id: UUID, project_i
                            target_id=member_id or project_id, request_id=request_id))
 
 
+def record_repository_event(session: Session, event: str, actor_id: UUID, project_id: UUID,
+                            request_id: str, repository_id: UUID) -> None:
+    session.add(AuditEvent(actor_id=actor_id, event_type=event, project_id=project_id,
+                           target_type="repository", target_id=repository_id, request_id=request_id))
+
+
 def record_auth_event(session: Session, event: str, request_id: str,
                       family: RefreshSession | None = None) -> None:
     session.add(AuditEvent(
