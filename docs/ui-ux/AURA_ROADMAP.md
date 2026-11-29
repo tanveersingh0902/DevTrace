@@ -1,6 +1,6 @@
 # Project AURA: UI/UX Transformation Roadmap
 
-**Status:** AURA 0 complete (2026-11-30) · **Branch:** `feature/aura-ui-ux` · **Evidence:** [UI_AUDIT.md](UI_AUDIT.md), [`baseline/`](baseline/)
+**Status:** AURA 0 and AURA 1 complete (2026-11-30) · **Branch:** `feature/aura-ui-ux` · **Evidence:** [UI_AUDIT.md](UI_AUDIT.md), [`baseline/`](baseline/)
 
 AURA turns DevTrace's working but unstyled frontend into a premium, consistent, accessible product without changing what the product does. The design language is **Obsidian Aurora**: graphite surfaces, violet as the brand accent, cyan for live highlights, Geist for UI and JetBrains Mono for code.
 
@@ -21,6 +21,8 @@ These hold in every AURA phase. A PR that breaks one is not mergeable.
 ---
 
 ## 2. Obsidian Aurora design language
+
+> **Superseded by AURA 1.** The authoritative design language, token values and rules are now in [`design-system/MASTER.md`](../../design-system/MASTER.md). Values below are the AURA 0 proposal; where they differ (for example surfaces `#111116` / `#18181F`, light-theme text tokens), MASTER wins.
 
 ### 2.1 Principles
 
@@ -126,7 +128,10 @@ Each phase is one or more PRs into `feature/aura-ui-ux` and ends with the **phas
 ### AURA 0: Audit and plan ✅
 Audit, baseline screenshots, compatibility assessment and this roadmap. No code changes.
 
-### AURA 1: Foundation (tokens, fonts, primitives)
+### AURA 1: Design intelligence ✅
+Unified design system persisted in [`design-system/`](../../design-system/MASTER.md): DTCG tokens (dark + light), generated CSS variables and a Tailwind 3.4 preset, foundations, component/interaction/motion/accessibility standards, navigation, command palette, workspace, graph and analytics patterns, library integration guidelines, wireframes and Figma specs for every existing page, and validation (168/168 contrast checks, npm compatibility, docs-to-code consistency). No production code changed.
+
+### AURA 2: Foundation (tokens, fonts, primitives)
 **Goal:** the design system exists and the app adopts it with no layout redesign.
 
 - Add `tokens.css` and map tokens in `tailwind.config.ts` (colours, radius, font families, motion). Stay on Tailwind 3.4.
@@ -141,27 +146,27 @@ Audit, baseline screenshots, compatibility assessment and this roadmap. No code 
 
 **Exit:** all 13 baseline states re-captured in Obsidian Aurora; F-01 fixed; no hex colours in features (except graph renderers pending AURA 5); tests green with zero copy changes.
 
-### AURA 2: App shell and navigation
+### AURA 3: App shell and navigation
 - New shell: left rail (Projects, current project sections, Repositories) with a top bar (breadcrumbs, account menu via `DropdownMenu`), and a collapsible rail on mobile (U-05, U-06).
 - Project switcher. Breadcrumbs derived from route data (project and repository names, not "Project details").
 - Full-width consistency for explorer routes (U-04).
 - Per-route `document.title`, focus moved to `<h1>` on navigation, skip link, favicon (A-04, U-21).
 - Optional command palette (`cmdk` via shadcn `Command`) for project and repository jump. Search queries stay on existing endpoints only.
 
-### AURA 3: Auth, dashboard and project management
+### AURA 4: Auth, dashboard and project management
 - Auth: split layout with an aurora brand panel (the one place a Magic UI or Aceternity background is permitted, reduced-motion safe), password visibility kept, and all validation copy unchanged.
 - Dashboard: project cards with role badges, skeleton loading, unified `EmptyState`.
 - Members: table layout, role `Select` (native, styled), **`ConfirmDialog`** replacing `window.confirm` through `lib/confirm.ts`, copyable account ID chip. UUID entry remains (backend contract).
 - Settings: a "Danger zone" with the `destructive` variant (U-11).
 - **Sonner** toasts for transient success (U-12). Errors stay inline `role=alert`.
 
-### AURA 4: Repositories, imports, jobs and analysis runs
+### AURA 5: Repositories, imports, jobs and analysis runs
 - Repository list as a status-rich table/list; repository detail restructured with a summary header (status, latest snapshot, latest run, **Open explorer** CTA above the fold) and tabs or sections for Import · History · Analysis · Snapshots (U-14).
 - One `Stepper` for import, analysis, graph and flow jobs; one `StatusBadge` vocabulary (U-10).
 - Relative timestamps with an absolute value in a tooltip (U-16). Short IDs in mono with a copy button (U-15).
 - Upload dropzone that keeps the existing staged-receipt, cancel and idempotency behaviour.
 
-### AURA 5: Architecture explorer
+### AURA 6: Architecture explorer
 - **React Resizable Panels** three-pane workspace (controls · canvas · inspector) at ≥ lg, persisted under `devtrace.ui.explorer.*`. Below lg, the canvas comes first with controls and inspector in sheets or drawers (U-17).
 - React Flow themed via `--xy-*` tokens (U-19). Node cards redesigned on tokens with ≥ 12 px text. Toolbar targets ≥ 36 px (A-05). Legend and minimap restyled.
 - Inspector tabs rebuilt on Radix `Tabs` (A-01).
@@ -170,16 +175,16 @@ Audit, baseline screenshots, compatibility assessment and this roadmap. No code 
 - **Shiki** (fine-grained core, JS engine, TS/JS/JSON, one Obsidian theme, lazy) for edge evidence and file excerpts, after a security review (§6).
 - Performance gate: 500 nodes / 2,000 edges projection, interaction ≥ 50 fps on a mid-range laptop, no regression in time to first render compared with the AURA 0 build.
 
-### AURA 6: Metrics and data visualisation
+### AURA 7: Metrics and data visualisation
 - **Recharts** inside the explorer lazy chunk: fan-in/fan-out distribution, resolution outcomes, node and edge kinds, top-coupled files as a bar chart with the existing table as the accessible equivalent.
 - Stat tiles with mono tabular numbers. Cycle list as an interactive panel.
 
-### AURA 7: Motion and polish
+### AURA 8: Motion and polish
 - **Motion** (`motion/react`, `LazyMotion`): page and panel transitions, list enter and exit, dialog and sheet, stepper progress, graph-selection emphasis (CSS on nodes, never per-node JS animation).
 - Selective **Magic UI / Aceternity UI** copy-ins for brand surfaces only, ported to `motion/react` with Next.js specifics stripped.
 - Microcopy pass (empty states, errors, pagination labels; U-20), with test updates in the same PRs.
 
-### AURA 8: Hardening and release
+### AURA 9: Hardening and release
 - Full WCAG 2.2 AA audit (axe + manual keyboard and screen reader) on every route; contrast re-verified.
 - Bundle budget check; Lighthouse on auth and dashboard; explorer performance gate re-run.
 - Phase 6 and 7 browser acceptance re-run on real data; final screenshot set; update `DEVELOPMENT_STATUS.md`, `CHANGELOG.md` and README screenshots.
@@ -220,7 +225,7 @@ Audit, baseline screenshots, compatibility assessment and this roadmap. No code 
 
 ---
 
-## 7. AURA 1 starter backlog
+## 7. AURA 2 starter backlog
 
 1. Decision record: Tailwind 3.4 stays; native selects stay where tests and scripts drive them; Shiki deferred to AURA 5 pending security review.
 2. `tokens.css` + Tailwind mapping + fonts + `base.css`; rename `styles.css` → `legacy.css`.
@@ -232,4 +237,4 @@ Audit, baseline screenshots, compatibility assessment and this roadmap. No code 
 8. Commit the capture harness; add ESLint (`react-hooks` rules the code already references).
 9. Housekeeping: remove stale `backend/venv`; move `@vitejs/plugin-react` to `devDependencies`.
 
-**Readiness:** AURA 1 can start as soon as item 1 is confirmed. See [UI_AUDIT §9](UI_AUDIT.md#9-blockers-and-decisions-before-aura-1).
+**Readiness:** AURA 2 can start as soon as item 1 is confirmed. The design system it implements is in `design-system/MASTER.md`. See [UI_AUDIT §9](UI_AUDIT.md#9-blockers-and-decisions-before-aura-1).
