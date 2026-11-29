@@ -1,10 +1,10 @@
 import re
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import StringConstraints, field_validator, model_validator
 
-from app.models.repository import SourceType
+from app.models.repository import RepositoryStatus, SourceType
 from app.schemas.projects import Description, Input, TimestampResponse
 
 RepositoryName = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,119}$")]
@@ -12,6 +12,17 @@ GITHUB_URL = re.compile(
     r"https://github\.com/([a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?)/([a-z0-9._-]{1,104})/?",
     re.ASCII | re.IGNORECASE,
 )
+
+
+def checked_ref(value: str | None) -> str | None:
+    if value is None:
+        return None
+    if (not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]{0,254}", value)
+            or ".." in value or value.endswith(".")
+            or any(not part or part.startswith(".") or part.endswith(".lock")
+                   for part in value.split("/"))):
+        raise ValueError("Invalid branch or revision.")
+    return value
 
 
 class RepositoryCreate(Input):
@@ -38,14 +49,7 @@ class RepositoryCreate(Input):
     @field_validator("requested_ref")
     @classmethod
     def valid_ref(cls, value: str | None):
-        if value is None:
-            return None
-        if (not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]{0,254}", value)
-                or ".." in value or value.endswith(".")
-                or any(not part or part.startswith(".") or part.endswith(".lock")
-                       for part in value.split("/"))):
-            raise ValueError("Invalid branch or revision.")
-        return value
+        return checked_ref(value)
 
     @model_validator(mode="after")
     def source_fields(self):
@@ -76,4 +80,4 @@ class RepositoryResponse(TimestampResponse):
     source_type: SourceType
     source_url: str | None
     requested_ref: str | None
-    status: Literal["REGISTERED"]
+    status: RepositoryStatus

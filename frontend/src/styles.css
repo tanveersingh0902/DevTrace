@@ -54,4 +54,26 @@ button, input { font: inherit; }
   .member-form { @apply grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]; }
   .member-row { @apply flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 py-4; }
   .uuid { @apply mt-2 break-all font-mono text-xs text-slate-300; }
+  h3 { @apply truncate font-semibold text-slate-100; }
+  .repo-row { @apply flex items-center gap-4 rounded-xl border border-slate-800 bg-slate-900 p-4 text-slate-300 hover:border-cyan-600; }
+  .status { @apply inline-flex shrink-0 rounded border px-2 py-1 text-xs font-medium; }
+  .status-registered, .status-cancelled { @apply border-slate-600 bg-slate-800 text-slate-200; }
+  .status-pending, .status-queued, .status-fetching, .status-running { @apply border-amber-700 bg-amber-950 text-amber-200; }
+  .status-ready, .status-succeeded { @apply border-emerald-700 bg-emerald-950 text-emerald-200; }
+  .status-failed { @apply border-rose-700 bg-rose-950 text-rose-200; }
+  .choice-group { @apply grid gap-2 border-0 p-0; }
+  .choice-group legend { @apply mb-1 text-sm font-medium text-slate-200; }
+  .choice { @apply flex items-center gap-2 font-normal; }
+  .import-form { @apply grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]; }
+  .import-form input[type="file"] { @apply rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-slate-200 file:mr-3 file:rounded file:border-0 file:bg-slate-800 file:px-3 file:py-1 file:text-slate-100; }
+  .upload-progress { @apply h-2 w-full overflow-hidden rounded accent-cyan-300; }
+  .stage-list { @apply grid gap-2 text-sm sm:grid-cols-4; }
+  .stage { @apply flex items-center gap-2 rounded-lg border border-slate-800 px-3 py-2; }
+  .stage-done { @apply text-emerald-300; }
+  .stage-current { @apply border-cyan-700 text-cyan-200; }
+  .stage-pending { @apply text-slate-500; }
+  .history-row { @apply flex flex-wrap items-start justify-between gap-3 border-t border-slate-800 py-3 first:border-t-0; }
+  .snapshot-meta { @apply mt-4 grid gap-3 text-sm sm:grid-cols-2; }
+  .snapshot-meta dt { @apply text-slate-400; }
+  .snapshot-meta dd { @apply m-0 mt-1 break-all; }
 }

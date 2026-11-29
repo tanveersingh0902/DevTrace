@@ -7,8 +7,9 @@ import { destination, useAuth } from "../features/auth/useAuth";
 import { LoadingState } from "../components/PageState";
 
 function ProjectRoute() {
-  const { projectId = "", tab } = useParams();
-  return <ProjectPage key={projectId} id={projectId} tab={tab ?? "overview"}/>;
+  const { projectId = "", tab, repositoryId } = useParams();
+  return <ProjectPage key={projectId} id={projectId} tab={repositoryId ? "repositories" : tab ?? "overview"}
+    repositoryId={repositoryId}/>;
 }
 
 export function AppRoutes() {
@@ -22,6 +23,7 @@ export function AppRoutes() {
   else if (!user) page = <Navigate replace to="/login" state={{ from: location.pathname }}/>;
   else page = <Routes key={user.id}>
     <Route path="/dashboard" element={<DashboardPage/>}/>
+    <Route path="/projects/:projectId/repositories/:repositoryId" element={<ProjectRoute/>}/>
     <Route path="/projects/:projectId/:tab?" element={<ProjectRoute/>}/>
     <Route path="*" element={<Navigate replace to="/dashboard"/>}/>
   </Routes>;

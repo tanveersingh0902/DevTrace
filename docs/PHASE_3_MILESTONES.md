@@ -29,18 +29,25 @@ hooks or build scripts. Private credentials are outside these contracts.
 ## Lifecycle
 
 M2 uses temporary artifacts. Its smoke command and adapter do not write to PostgreSQL.
+Revision 0006 (M4) adds the import lifecycle. Repository status summarizes the
+latest import and never hides earlier snapshots.
 
 ```mermaid
 stateDiagram-v2
     [*] --> REGISTERED : register metadata
-    REGISTERED --> [*] : delete
+    REGISTERED --> PENDING : submit job
+    READY --> PENDING : submit job
+    FAILED --> PENDING : submit or retry
+    PENDING --> FETCHING : worker claims lease
+    FETCHING --> PENDING : retryable failure or lease expiry
+    FETCHING --> READY : snapshot published or reused
+    FETCHING --> FAILED : attempts exhausted or non-retryable error
+    PENDING --> REGISTERED : cancel, no earlier outcome
 ```
 
-M1 permits only REGISTERED. A future job submission may move a registration to
-PENDING. A worker with a lease may move PENDING to FETCHING, then to READY only
-after it validates and publishes a snapshot, or to FAILED on error. A retry
-may return FAILED to PENDING. Those transitions require a later migration and
-worker ownership checks. M1 creates no snapshot records through the API.
+Cancellation restores the status implied by the latest succeeded or failed job,
+or READY/REGISTERED from snapshot presence. Only workers holding the job's fence
+move FETCHING forward. M1 created no snapshot records through the API.
 
 ## Manual API verification
 
@@ -262,3 +269,174 @@ $python = '.\backend\.venv\Scripts\python.exe'
 
 The command returns snapshot ID, digest and counts. Repeating identical content
 returns the existing snapshot. Sources are never executed.
+
+## M4 durable jobs and workers
+
+Revision `20261130_0006` adds `jobs` and `job_attempts` and widens the repository
+status check. Submission, listing, cancellation and retry are project-scoped APIs.
+An independent worker process (`python -m app.workers`) claims queued rows and runs
+the existing GitHub or ZIP provider through `SnapshotProcessor`. No broker is used.
+
+### Execution guarantees
+
+Execution is **at least once**. A job can run again after a crash, lost lease,
+timeout or retryable failure. Correctness relies on three properties:
+
+1. **Fencing.** Each claim increments `jobs.fence`. Heartbeats, stage updates and
+   terminal writes match `(id, fence, status = RUNNING)`. A stale worker's writes
+   match no row, and it stops without changing state.
+2. **Transactional publication.** The success transition runs inside the snapshot
+   publication transaction, after the project write lock and a `FOR UPDATE` re-read
+   of the job. A lost fence or a pending cancellation rolls back the snapshot row and
+   removes the just-published directory. The job, attempt, repository status, snapshot
+   and audit rows commit together.
+3. **Idempotent content.** Snapshots are unique per repository content digest. A
+   repeated import reuses the existing snapshot and records `job.succeeded_existing`.
+
+Later imports, failures and cancellations never modify or remove earlier snapshots.
+
+### Claiming, leases and recovery
+
+Workers claim the oldest available `QUEUED` row with `FOR UPDATE SKIP LOCKED`, so
+concurrent workers never claim the same job. A daemon thread renews the lease every
+`JOB_HEARTBEAT_SECONDS`, so synchronous archive validation cannot starve it. Each
+loop iteration first reclaims `RUNNING` rows whose lease expired. These return to
+`QUEUED` without backoff while attempts remain. Otherwise they end `FAILED` with
+`lease_expired`. Lease comparisons use PostgreSQL `now()` to avoid clock skew.
+
+| Failure | Outcome |
+| --- | --- |
+| Retryable acquisition code, `storage_failure`, `database_unavailable`, `job_timeout`, `internal_error` | Requeue with exponential backoff and jitter until `max_attempts`, then FAILED |
+| Archive rejection, private or missing repository, `access_revoked`, `upload_unavailable`, `upload_corrupted` | FAILED immediately |
+| Worker crash or partition | Lease expiry, then requeue. The attempt is marked EXPIRED |
+| Repository or project deleted mid-job | Rows cascade away. The worker loses its fence and stops |
+
+Stored errors are stable codes only. Exception messages, paths and SQL are never
+persisted or returned. The worker re-checks that the requester is still an Owner or
+Admin before acquisition and again under the publication lock.
+
+### Cancellation and idempotency
+
+Cancelling a queued job ends it immediately (200). Cancelling a running job sets
+`cancel_requested_at` (202). The worker observes the request through its heartbeat,
+at every stage update, at in-memory checkpoints between archive chunks, and under the
+publication lock. It then records `CANCELLED`. Async network work is cancelled
+promptly. Synchronous extraction stops at its next chunk.
+
+`Idempotency-Key` is optional and scoped to the requesting user. It takes 1–128
+characters from `A-Z a-z 0-9 . _ : -`. A replay of the same request returns the
+original job with 200. A different request with the same key returns 422
+`idempotency_key_reused`. A partial unique index allows one queued or running job per
+repository (409 `import_in_progress`). `JOB_MAX_ACTIVE_PER_PROJECT` bounds project
+concurrency (429 `job_limit`). The project write lock serializes submissions, and the
+unique indexes are a backstop.
+
+### ZIP handoff and storage retention
+
+`POST /upload` returns a staged receipt. `POST /jobs` with that `upload_id` verifies
+that the receipt names the same project and repository. The worker re-verifies scope
+and the archive SHA-256 before processing and removes the receipt after success.
+Failed and cancelled jobs keep the receipt for retry until retention expires.
+
+`python -m app.workers.reconcile` compares storage with committed metadata. It is a dry
+run unless `--apply` is passed. It considers only names the application creates, never
+follows or removes links or junctions, and never modifies database rows.
+
+| Category | Rule | Action |
+| --- | --- | --- |
+| `orphan_snapshot` | Snapshot directory without a row, older than `STORAGE_GRACE_HOURS` | Delete |
+| `stale_staging`, `stale_artifact` | Abandoned `.stage-*` or acquisition `artifact-*`, older than grace | Delete |
+| `consumed_upload` | Receipt used by a succeeded job, older than grace | Delete |
+| `orphan_upload` | Unreadable receipt or deleted repository, older than grace | Delete |
+| `expired_upload` | Not used by an active job, older than `UPLOAD_RETENTION_HOURS` | Delete |
+| `missing_snapshot`, `unknown_entry`, `linked_entry` | Integrity issue or foreign entry | Report only |
+
+`--apply` re-reads references before deleting. Snapshot directories of deleted
+repositories are left to this sweep. Schedule it with Windows Task Scheduler or run it
+manually. The grace period protects publications between rename and commit.
+
+### Configuration
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| JOB_MAX_ATTEMPTS | 3 | Attempts per job (1–10), including lease expiries |
+| JOB_MAX_ACTIVE_PER_PROJECT | 10 | Queued plus running jobs per project |
+| JOB_LEASE_SECONDS | 60 | Lease duration. Must be at least twice the heartbeat |
+| JOB_HEARTBEAT_SECONDS | 15 | Lease renewal and cancellation polling interval |
+| JOB_TIMEOUT_SECONDS | 300 | Wall-clock bound per attempt |
+| JOB_RETRY_BASE_SECONDS, JOB_RETRY_MAX_SECONDS | 30, 900 | Exponential backoff base and cap |
+| WORKER_POLL_SECONDS | 2 | Idle polling interval |
+| UPLOAD_RETENTION_HOURS | 24 | Retention for unused staged uploads |
+| STORAGE_GRACE_HOURS | 1 | Minimum age before reconciliation deletes anything |
+
+API and worker processes must share `DATABASE_URL` and `SNAPSHOT_STORAGE_ROOT`. Run
+any number of workers. Ctrl+C stops a worker after the current job. A second Ctrl+C
+exits immediately, and the lease is then recovered. `--drain` exits when nothing is
+claimable.
+
+## M5 repository intake UI
+
+Routes are `/projects/:projectId/repositories` and
+`/projects/:projectId/repositories/:repositoryId`. Owners and Admins register, edit and
+delete repositories, start GitHub imports with an optional branch, tag or commit, upload
+ZIPs and cancel or retry imports. Members and Viewers see lists, status, import history
+and snapshot metadata only. The server enforces every permission independently.
+
+- **Upload progress** comes from Axios upload events. The receipt is kept if queuing
+  fails, so "Queue import" resubmits it without uploading again.
+- **Idempotency.** Each submission or retry uses one random key until it succeeds,
+  so resubmitting after a network failure cannot create a duplicate job.
+- **Monitoring** polls one job with geometric backoff from 1 s to 10 s. It stops at a
+  terminal state, after 240 polls, or after three consecutive failures. A refresh
+  action resumes it. Jobs already seen in a terminal state are never polled again. The
+  stage list shows only stages the worker reports. No percentage is invented.
+- Each stored error code maps to a fixed message.
+
+## Phase 3 acceptance checklist
+
+| Requirement | Evidence | Status |
+| --- | --- | --- |
+| Repository CRUD, validation, RBAC, isolation | `test_repositories.py`, frontend repository tests | Verified locally |
+| Public GitHub acquisition with SSRF, size and redirect controls | `test_github_acquisition.py`, live smoke | Verified locally |
+| Secure ZIP validation, immutable snapshots, reproducible digest | `test_source.py` | Verified locally |
+| Durable jobs, idempotent submission, duplicate prevention | `test_jobs.py` API and concurrency cases | Verified locally |
+| SKIP LOCKED claiming, leases, fencing, crash recovery | `test_jobs.py`, multi-process E2E | Verified locally |
+| Bounded retries, backoff, cancellation, timeouts | `test_jobs.py` | Verified locally |
+| Storage reconciliation and retention, dry run | `test_jobs.py`, reconcile CLI | Verified locally |
+| Migration upgrade, downgrade and drift | pytest round trips, Alembic CLI | Verified locally |
+| Frontend intake, polling, role controls and states | Vitest, `tsc -b`, production build | Verified locally |
+| End-to-end GitHub and ZIP intake through worker processes | E2E smoke, 23 checks | Verified locally |
+| Imported code is never executed | No execution path exists. E2E stores Python and `postinstall` fixtures unexecuted | Verified by design and test |
+| Hosted CI on the Phase 3 PR | GitHub Actions | Pending |
+| Manual browser acceptance (below) | Maintainer | Pending |
+
+### Manual browser acceptance
+
+Start PostgreSQL, the API, a worker and the HTTPS frontend as the README describes.
+As an Owner, register `https://github.com/octocat/Hello-World`, import the default
+branch, watch the stages and confirm one snapshot at commit `7fd1a60b…`. Import that
+commit again and confirm the snapshot is reused. Register a ZIP repository, upload a
+small archive, and observe upload progress and the import. Stop the worker, queue an
+import, cancel it, retry it and restart the worker. Sign in as a Viewer and confirm the
+views are read-only. Check the layout at 390 px width.
+
+## Phase 4 handoff
+
+- **Snapshot contract.** A trigger keeps `repository_snapshots` rows immutable.
+  `storage_ref` names `<SNAPSHOT_STORAGE_ROOT>/<ref>/`, which contains `tree/` and
+  `manifest.json`. Analysis must read only through the storage root and must never
+  write into a published directory.
+- **Manifest v1.** Its keys are `normalization_version` (1), `content_digest`, `files`
+  (`path`, `size`, `sha256`, sorted by UTF-8 path bytes), `archive_sha256`, `metadata`
+  (GitHub identity, numeric ID and default branch, or null) and `revision` (kind,
+  reference and commit SHA, or null). The digest is the SHA-256 of
+  `{"version":1,"files":[...]}` serialized as compact, sorted ASCII JSON. Analysis can
+  verify a tree against it.
+- **Job extension points.** Add a `kind` value through a migration on `ck_job_kind`,
+  an input column such as `input_snapshot_id`, and a handler beside `Worker.process`.
+  Reuse `JobStore` claiming, leases, fencing, retries and `finalizer` so outputs commit
+  with the job's success. Keep stable error codes in `workers/errors.classify`.
+  Analysis jobs inherit at-least-once execution, so their outputs must be idempotent
+  per snapshot.
+- **Out of scope for Phase 3.** Private repositories, credentials, static analysis,
+  graphs and AI.

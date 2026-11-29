@@ -9,6 +9,6 @@ export function useAuth() {
 
 export function destination(state: unknown): string {
   const path = (state as { from?: unknown } | null)?.from;
-  return typeof path === "string" && /^\/(dashboard|projects\/[a-zA-Z0-9-]+(?:\/(settings|members))?)$/.test(path)
+  return typeof path === "string" && /^\/(dashboard|projects\/[a-zA-Z0-9-]+(?:\/(settings|members|repositories(?:\/[a-zA-Z0-9-]+)?))?)$/.test(path)
     ? path : "/dashboard";
 }

@@ -6,6 +6,9 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Added
 
+- Browser repository intake: project-scoped repository list and CRUD, GitHub imports with an optional branch, tag or commit, ZIP upload with measured progress, bounded job polling, cancellation, retry, import history and snapshot metadata.
+- Durable PostgreSQL import jobs and an independent worker (`python -m app.workers`) with SKIP LOCKED claims, heartbeated leases, fencing, bounded retries with backoff, cancellation, crash recovery and idempotent submission. Revision `20261130_0006` adds `jobs` and `job_attempts`.
+- Storage reconciliation (`python -m app.workers.reconcile`) with a default dry run, upload retention and orphan cleanup.
 - Staged ZIP uploads, shared source archive validation and inventory, internal snapshot publication and project-scoped snapshot metadata reads.
 
 - Internal acquisition of commit-pinned public GitHub ZIPs with bounded streaming, verified HTTPS destinations, scoped temporary files and an opt-in operator smoke test.
@@ -23,5 +26,7 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Changed
 
+- Repository status now follows the import lifecycle: REGISTERED, PENDING, FETCHING, READY, FAILED.
+- `SnapshotProcessor` accepts ref override, stage, checkpoint and in-transaction finalize hooks.
 - Reworked the README around the implemented milestone and the Windows PowerShell development workflow.
 - Documented database pool settings and Vite environment loading, consolidated ignore rules, and added editor defaults.

@@ -11,8 +11,9 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## What works today
 
-- Project owners and admins can register, rename and delete GitHub or ZIP repository metadata through the API. All project members can browse registrations. [Repository API](API_DESIGN.md#repository-registration)
-- An internal adapter resolves a public GitHub ref to a commit and streams a temporary ZIP. To try the small public fixture from the root after backend setup, run `.\backend\.venv\Scripts\python.exe -m app.acquisition.smoke`. [Acquisition limits and verification](docs/PHASE_3_MILESTONES.md#github-acquisition)
+- Repository intake in the browser. Owners and admins register public GitHub repositories or ZIP archives, import a branch, tag or commit, upload ZIPs with progress, and cancel or retry imports. All members see status, import history and immutable snapshot metadata. [Intake UI](docs/PHASE_3_MILESTONES.md#m5-repository-intake-ui)
+- Durable PostgreSQL import jobs processed by independent worker processes, with leases, fencing, bounded retries, cancellation and crash recovery. Imported code is never executed. [Jobs API](API_DESIGN.md#durable-import-jobs) · [Guarantees](docs/PHASE_3_MILESTONES.md#m4-durable-jobs-and-workers)
+- Public GitHub acquisition pinned to a verified commit, secure ZIP validation and content-addressed snapshots. Optional fixture smoke test: `.\backend\.venv\Scripts\python.exe -m app.acquisition.smoke`. [Acquisition limits](docs/PHASE_3_MILESTONES.md#github-acquisition)
 - A browser workspace with registration, sign-in, a paginated project dashboard, project settings, membership controls and ownership transfer.
 - A FastAPI service with liveness (`/health`), PostgreSQL readiness (`/ready`), version metadata (`/api/v1`), request IDs, and structured errors.
 - Account registration at `POST /api/v1/auth/register`. It normalizes email addresses, enforces uniqueness in PostgreSQL, hashes passwords with Argon2id, and commits the account and audit event together. PostgreSQL also stores the per-client registration limit.
@@ -23,7 +24,7 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## Planned features and roadmap
 
-Phase 2 M4 merged through PR #12 and Phase 3 M1 through PR #14. Public GitHub acquisition is available for local operator verification. ZIP intake, durable snapshots and job scheduling follow in later milestones. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
+Phase 3 (repository intake) is implemented and locally verified. Hosted CI and manual acceptance are pending. Phase 4 adds structural analysis of snapshots. [Public roadmap](ROADMAP.md) · [Phase 3 acceptance](docs/PHASE_3_MILESTONES.md#phase-3-acceptance-checklist) · [Verification history](DEVELOPMENT_STATUS.md)
 
 ## Stack and architecture
 
@@ -98,6 +99,8 @@ Edit the root `.env` before starting the API. Use a URL-encoded password in the 
 | `CORS_ORIGINS` | Comma-separated browser origins, default `http://localhost:5173` |
 | `DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW` | SQLAlchemy pool capacity and additional connections, default 5 and 10 |
 | `REGISTRATION_RATE_LIMIT`, `REGISTRATION_RATE_WINDOW_SECONDS` | Registration attempts per client and window, default 5 per 3,600 seconds |
+| `SNAPSHOT_STORAGE_ROOT` | Private absolute directory for snapshots and staged uploads, shared by the API and workers. Defaults to `.local/snapshots` under the current directory |
+| `JOB_*`, `WORKER_POLL_SECONDS`, `UPLOAD_RETENTION_HOURS`, `STORAGE_GRACE_HOURS` | Worker leases, retries, limits and storage retention. [Defaults](docs/PHASE_3_MILESTONES.md#m4-durable-jobs-and-workers) |
 | `VITE_API_BASE_URL` | Optional public HTTPS API origin compiled into the frontend. The default uses the browser origin. The local Vite server forwards `/api` to FastAPI on loopback. |
 
 ### Migrate and start the backend
@@ -111,7 +114,7 @@ $env:JWT_SIGNING_SECRET = & $python -c "import secrets; print(secrets.token_urls
 & $python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload --no-proxy-headers
 ```
 
-Alembic creates the account, session, project, audit and repository tables. The local startup command uses the peer address for rate limiting. In a second PowerShell window, open `http://localhost:8000/docs` or check the running API.
+Alembic creates the account, session, project, audit, repository and job tables. The local startup command uses the peer address for rate limiting. In a second PowerShell window, open `http://localhost:8000/docs` or check the running API.
 
 ```powershell
 Invoke-RestMethod http://localhost:8000/health
@@ -162,6 +165,48 @@ For subsequent starts, set the two TLS paths and run the dev server. Visit
 `https://localhost:5173/register`. The account menu shows the signed-in user's UUID
 for direct membership assignment. [Manual browser checklist](docs/PHASE_2_MILESTONES.md#manual-browser-acceptance)
 
+### Start the import worker
+
+Imports stay QUEUED until a worker runs. In a third PowerShell window at the repository root:
+
+```powershell
+$python = '.\backend\.venv\Scripts\python.exe'
+& $python -m app.workers
+```
+
+Open more windows for more concurrency. Ctrl+C stops a worker after its current job.
+Add `--drain` to exit once nothing is claimable. Start the API and every worker from the
+repository root, or set one absolute `SNAPSHOT_STORAGE_ROOT` for all of them. To review
+storage, run `& $python -m app.workers.reconcile`. It is a dry run. Add `--apply` to
+delete eligible entries.
+
+### Daily startup on Windows
+
+Run each block in its own PowerShell window from the repository root.
+
+```powershell
+# 1. PostgreSQL (Administrator window). Service names include the version, e.g. postgresql-x64-18.
+Get-Service postgresql* | Start-Service
+
+# 2. API
+$python = '.\backend\.venv\Scripts\python.exe'
+& $python -m alembic -c backend/alembic.ini upgrade head
+$env:CORS_ORIGINS = 'https://localhost:5173'
+$env:JWT_SIGNING_SECRET = & $python -c "import secrets; print(secrets.token_urlsafe(48))"
+& $python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --no-proxy-headers
+
+# 3. Worker
+& '.\backend\.venv\Scripts\python.exe' -m app.workers
+
+# 4. Frontend (HTTPS, using the mkcert files created above)
+$env:DEVTRACE_TLS_CERT = (Resolve-Path .local/tls/localhost.pem).Path
+$env:DEVTRACE_TLS_KEY = (Resolve-Path .local/tls/localhost-key.pem).Path
+Set-Location frontend
+npm.cmd run dev
+```
+
+Open `https://localhost:5173`, then select a project and its **Repositories** tab.
+
 ## Verification
 
 From the root, set the test URL **in the shell** and replace the password placeholder. Each PostgreSQL test migrates a randomly named schema and removes it after the test. Use a dedicated test database.
@@ -196,8 +241,3 @@ Report suspected vulnerabilities privately and redact sensitive data from exampl
 ## License
 
 Copyright (c) 2026 Tanveer Singh. DevTrace is distributed under the [MIT License](LICENSE).
-
-## Source snapshot processing
-
-M3 provides staged ZIP uploads, internal ZIP/GitHub imports and scoped snapshot
-metadata reads. [Limits, recovery and operator commands](docs/PHASE_3_MILESTONES.md#m3-source-snapshots)
