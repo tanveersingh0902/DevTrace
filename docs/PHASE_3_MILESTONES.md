@@ -163,3 +163,102 @@ $python = '.\backend\.venv\Scripts\python.exe'
 ```
 
 Use the PostgreSQL and frontend commands above for full verification.
+
+## M3 source snapshots
+
+M3 implements staged multipart ZIP uploads, a shared source processor and read-only
+snapshot metadata APIs. Repository status remains REGISTERED. Availability is
+represented by completed snapshot records. Durable scheduling belongs to M4.
+
+The processor consumes an acquisition inside its async context, validates and
+extracts into private staging, inventories files and publishes a completed directory.
+The existing GitHub adapter supplies verified metadata and commit provenance.
+Uploaded ZIPs have no commit identity.
+
+### Validation and normalization
+
+Reject absolute paths, traversal, backslashes, reserved Windows names, trailing
+dots or spaces, forbidden characters, non-NFC paths, duplicate names, case collisions,
+file/directory conflicts, encrypted entries, symlinks and special files. Support
+stored and deflated ZIPs. ZIP64 and multidisk archives are unsupported.
+Metadata checks precede writes. Actual reads enforce byte limits and ZIP CRC checks.
+The storage root must be private to the service, with no untrusted local writers.
+
+GitHub archives lose one common wrapper directory. Uploaded paths retain their root.
+Empty directories are omitted. Binary, hidden, generated and dependency files retain
+their exact bytes. Analysis exclusions are separate from snapshot identity.
+
+Digest version 1 sorts inventory entries by UTF-8 path bytes. Each entry contains
+path, size and the SHA-256 of file contents. Serialize {"version":1,"files":[...]}
+as ASCII JSON with ensure_ascii=true, sorted object keys and compact separators.
+SHA-256 of that serialization is the source digest. Packaging order, compression,
+timestamps and temporary paths have no effect. Archive SHA-256 remains separate.
+manifest.json holds the inventory, digest version and acquisition provenance.
+
+### Storage consistency and recovery
+
+The private storage root holds UUID directories containing tree/ and manifest.json.
+Publication renames a sibling staging directory, then commits the snapshot and audit
+rows. Project locks serialize competing publishers and project deletion. A duplicate
+digest within a repository returns the original snapshot and its original provenance.
+Different repositories publish independently.
+
+A pre-commit failure removes newly published content. An uncertain commit outcome
+preserves complete files for reconciliation. These filesystem and database operations
+are separate. Crashes, repository deletion and abandoned uploads can leave orphaned
+directories. M4 must reconcile storage against committed metadata and establish
+retention. Service APIs never mutate published content. Filesystem administrators
+remain trusted. Local filesystems with atomic same-volume rename are required.
+
+Uploads are staged under uploads/<UUID>/source.zip with upload.json containing
+project, repository, actor, archive digest and byte count. A receipt is not a job.
+M4 must authorize scheduling against those identifiers. Operators can process the
+staged file now using the CLI and the matching project/repository. Remove staged
+uploads only after successful handoff or an explicit retention decision.
+
+### Limits and configuration
+
+| Setting | Default |
+| --- | --- |
+| ZIP_UPLOAD_MAX_BYTES | 33554432 |
+| SOURCE_MAX_BYTES | 134217728 |
+| SOURCE_MAX_FILE_BYTES | 16777216 |
+| SOURCE_MAX_ENTRIES | 10000 |
+| SOURCE_MAX_DEPTH | 20 |
+| SOURCE_MAX_PATH | 180 |
+| SOURCE_MAX_EXPANSION | 100 |
+| SOURCE_PROCESSING_SECONDS | 30 |
+| SOURCE_TEMP_MAX_BYTES | 167772160 |
+| SNAPSHOT_STORAGE_ROOT | Absolute cwd/.local/snapshots |
+
+GitHub retains its 32 MiB acquisition cap. Multipart parsing permits at most 64 KiB
+request overhead. The parser may spool one bounded file in the OS temporary directory.
+Temporary byte limits apply per processing operation. Concurrent imports, parser
+spools and retained uploads additionally require deployment disk quotas.
+Processing deadlines are cooperative between bounded reads. Hard process deadlines
+and aggregate admission controls are future worker/deployment responsibilities.
+Use an absolute private root outside publicly served directories.
+
+### API and operator verification
+
+POST /api/v1/projects/{project_id}/repositories/{repository_id}/upload requires
+Owner or Admin and ZIP_UPLOAD. Send one multipart field named file. Expect 201
+with upload_id, repository_id and status STAGED. It validates framing and stages
+input. Full archive validation occurs during processing.
+
+GET the same repository's /snapshots collection or /snapshots/{snapshot_id}.
+All four project roles can read. Responses exclude storage references and paths.
+Lists use ascending UUID cursor, default limit 50, maximum 100.
+
+After creating a repository, an operator can invoke the processor using existing
+project, repository and authorized actor UUIDs. For a local ZIP supply --zip.
+For a GITHUB registration omit --zip. The operator CLI is privileged local tooling.
+
+```powershell
+$python = '.\backend\.venv\Scripts\python.exe'
+& $python -m app.source.smoke --project PROJECT_UUID --repository REPOSITORY_UUID --actor USER_UUID --zip C:/private/source.zip
+& $python -m pytest backend/tests/test_source.py -ra
+```
+
+The command returns snapshot ID, digest and counts. Repeating identical content
+returns the existing snapshot. Sources are never executed.

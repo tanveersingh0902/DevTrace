@@ -189,3 +189,11 @@ The backend independently authorizes each operation. [Session and retry lifecycl
 3. Test endpoints, security branches, extractors/resolvers, graph queries, and UI features
    in the phase that introduces them.
 4. Add dependencies only when the approved stack cannot meet a documented requirement.
+
+## M3 processing boundary
+
+SourceProvider acquisition contexts feed the shared SnapshotProcessor. It validates,
+normalizes and inventories files, then publishes local storage and snapshot metadata.
+Public uploads stage bounded input for future scheduling. Project authorization is
+checked before acquisition and again under a write lock before publication.
+[Storage consistency and policy](docs/PHASE_3_MILESTONES.md#m3-source-snapshots)

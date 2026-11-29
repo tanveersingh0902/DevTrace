@@ -1,5 +1,29 @@
 # Development Status
 
+## Phase 3 Milestone 3
+
+Implemented on feature/repository-snapshots from M2 merge a15b59e. PR #16 passed
+hosted CI according to the milestone brief. M3 hosted CI and manual acceptance
+await review.
+
+The audited baseline passed 175 backend and 18 frontend tests. M3 verification
+passed 208 backend tests with PostgreSQL enabled, including 33 new source tests.
+The suite includes migration round trips and Alembic metadata drift checks.
+All 18 frontend tests, TypeScript and production build passed. No migration was
+required. Git diff whitespace validation passed.
+
+The ZIP integration smoke exercised authenticated multipart staging, internal
+publication, duplicate reuse, stored contents and scoped metadata retrieval.
+A separate live GitHub smoke published octocat/Hello-World commit
+7fd1a60b01f91b314f59955a4e4d4e80d8edf11d with one file and 13 source bytes.
+Its normalized digest was
+7074bddc43bb92497a0e917d736208e093c59f68c848c149aa798abea9cfa149.
+Both used isolated PostgreSQL schemas and temporary storage.
+
+Warnings were the existing Starlette TestClient deprecation and the deliberately
+duplicated ZIP name in a defensive fixture. The repository defines no dedicated
+lint or formatter command. [M3 policy and operator commands](docs/PHASE_3_MILESTONES.md#m3-source-snapshots)
+
 ## Phase 3 Milestone 2 · November 29, 2026
 
 The clean feature/github-integration baseline was merge 598cbb2. Phase 2 M4
@@ -20,7 +44,7 @@ route or frontend changes. CI already discovers the new deterministic tests.
 | Alembic | Disposable schema upgraded to 0005, no new upgrade operations detected |
 | Live smoke | octocat/Hello-World, master, commit 7fd1a60b01f91b314f59955a4e4d4e80d8edf11d, 387 bytes, archive SHA-256 1d00ca0c50603bfc454289be251e2f1d53437d3f2ac463ac3cf01a6a0db93ce2 |
 
-M2 hosted CI and manual acceptance await review. [Contract, limits and smoke command](docs/PHASE_3_MILESTONES.md#github-acquisition)
+M2 subsequently merged through PR #16 with successful hosted CI. [Contract, limits and smoke command](docs/PHASE_3_MILESTONES.md#github-acquisition)
 
 ## Phase 3 Milestone 1 · November 29, 2026
 

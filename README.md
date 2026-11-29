@@ -196,3 +196,8 @@ Report suspected vulnerabilities privately and redact sensitive data from exampl
 ## License
 
 Copyright (c) 2026 Tanveer Singh. DevTrace is distributed under the [MIT License](LICENSE).
+
+## Source snapshot processing
+
+M3 provides staged ZIP uploads, internal ZIP/GitHub imports and scoped snapshot
+metadata reads. [Limits, recovery and operator commands](docs/PHASE_3_MILESTONES.md#m3-source-snapshots)

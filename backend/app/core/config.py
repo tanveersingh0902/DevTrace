@@ -53,7 +53,18 @@ class Settings(BaseSettings):
     github_max_redirects: int = Field(default=1, ge=0, le=3)
     acquisition_temp_dir: Path = Field(default_factory=lambda: Path(gettempdir()) / "devtrace-acquisition")
 
-    @field_validator("acquisition_temp_dir")
+    snapshot_storage_root: Path = Field(default_factory=lambda: Path.cwd() / ".local" / "snapshots")
+    zip_upload_max_bytes: int = Field(default=32 * 1024 * 1024, ge=1, le=512 * 1024 * 1024)
+    source_max_bytes: int = Field(default=128 * 1024 * 1024, ge=1, le=1024 * 1024 * 1024)
+    source_max_file_bytes: int = Field(default=16 * 1024 * 1024, ge=1, le=128 * 1024 * 1024)
+    source_max_entries: int = Field(default=10000, ge=1, le=100000)
+    source_max_depth: int = Field(default=20, ge=1, le=50)
+    source_max_path: int = Field(default=180, ge=1, le=240)
+    source_max_expansion: int = Field(default=100, ge=1, le=1000)
+    source_processing_seconds: float = Field(default=30, gt=0, le=120)
+    source_temp_max_bytes: int = Field(default=160 * 1024 * 1024, ge=1, le=2 * 1024 * 1024 * 1024)
+
+    @field_validator("acquisition_temp_dir", "snapshot_storage_root")
     @classmethod
     def absolute_temp_root(cls, value: Path) -> Path:
         if not value.is_absolute() or ".." in value.parts or value == Path(value.anchor):
