@@ -86,11 +86,16 @@ def scoped(service, project_id, run_id):
     return job
 
 
-def page(service, project_id, cursor, limit):
+def page(service, project_id, cursor, limit, repository_id=None, snapshot_id=None):
     service.projects.require(project_id)
     query = (select(Job, AnalysisRun, RepositorySnapshot).join(AnalysisRun, AnalysisRun.id == Job.id)
              .join(RepositorySnapshot, RepositorySnapshot.id == Job.input_snapshot_id)
              .where(Job.project_id == project_id, Job.kind == JobKind.STRUCTURAL))
+    # Optional filters only narrow the project-scoped query, so other projects stay concealed.
+    if repository_id:
+        query = query.where(Job.repository_id == repository_id)
+    if snapshot_id:
+        query = query.where(Job.input_snapshot_id == snapshot_id)
     if cursor:
         anchor = scoped(service, project_id, cursor)
         query = query.where(tuple_(Job.created_at, Job.id) < tuple_(anchor.created_at, anchor.id))

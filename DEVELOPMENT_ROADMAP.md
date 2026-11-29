@@ -63,7 +63,7 @@ The Tree-sitter adapter indexes JavaScript, JSX, TypeScript and TSX with manifes
 Exit: immutable completed runs store structural output; malformed, ignored, unsupported,
 and expected fixture extraction behavior is tested.
 
-## Phase 5 — Dependency graph and explorer API (implemented locally)
+## Phase 5 — Dependency graph and explorer API (merged, PR #23)
 
 Add NetworkX multigraph construction, resolution, validation, metrics, graph persistence,
 durable worker execution (`DEPENDENCY_GRAPH`), and bounded graph/file/symbol/detail/summary APIs. [Graph contract and Phase 6 handoff](docs/PHASE_5_MILESTONES.md)
@@ -71,10 +71,10 @@ durable worker execution (`DEPENDENCY_GRAPH`), and bounded graph/file/symbol/det
 Exit: expected fixture graph, direction/multiplicity/confidence, traversal caps, cycles, worker recovery/cancellation, immutability, and
 authorization are tested.
 
-## Phase 6 — Interactive architecture explorer
+## Phase 6 — Interactive architecture explorer (implemented locally)
 
 Implement run navigation/status, React Flow graph, filters/search, detail panel,
-source-location display, and loading/empty/error states.
+source-location display, and loading/empty/error states. [Explorer contract, acceptance and Phase 7 handoff](docs/PHASE_6_MILESTONES.md)
 
 Exit: Vitest covers primary exploration flows and browser graph limits remain enforced.
 

@@ -1,1 +1,25 @@
 import "@testing-library/jest-dom/vitest";
+
+// jsdom lacks the layout APIs React Flow measures with. These shims report fixed sizes so nodes render.
+class ResizeObserverShim {
+  constructor(private callback: ResizeObserverCallback) {}
+  observe(target: Element) {
+    this.callback([{ target, contentRect: { width: 1000, height: 700 } } as unknown as ResizeObserverEntry], this);
+  }
+  unobserve() {}
+  disconnect() {}
+}
+class DOMMatrixReadOnlyShim {
+  m22: number;
+  constructor(transform?: string) {
+    const scale = transform?.match(/scale\(([0-9.]+)\)/)?.[1];
+    this.m22 = scale !== undefined ? Number(scale) : 1;
+  }
+}
+globalThis.ResizeObserver ??= ResizeObserverShim as unknown as typeof ResizeObserver;
+(globalThis as Record<string, unknown>).DOMMatrixReadOnly ??= DOMMatrixReadOnlyShim;
+Object.defineProperties(HTMLElement.prototype, {
+  offsetHeight: { configurable: true, get() { return Number.parseFloat(this.style.height) || 64; } },
+  offsetWidth: { configurable: true, get() { return Number.parseFloat(this.style.width) || 230; } }
+});
+(SVGElement.prototype as unknown as { getBBox: () => DOMRect }).getBBox = () => ({ x: 0, y: 0, width: 0, height: 0 }) as DOMRect;

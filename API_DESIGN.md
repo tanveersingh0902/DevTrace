@@ -50,7 +50,7 @@ APIs are implemented. Grounded AI routes remain planned.
 | `GET` | `/projects/{project_id}/jobs/{job_id}` | Viewer | Job status, stage and attempts |
 | `POST` | `/projects/{project_id}/jobs/{job_id}/cancel` | Admin | Cancel now (`200`) or request it (`202`) |
 | `POST` | `/projects/{project_id}/jobs/{job_id}/retry` | Admin | Queue a new job from a failed or cancelled one |
-| `GET`, `POST` | `/projects/{project_id}/analysis-runs` | Viewer / Member | List/create queued run (`202`) |
+| `GET`, `POST` | `/projects/{project_id}/analysis-runs` | Viewer / Member | List (optional `repository_source_id`, `snapshot_id` filters) / create queued run (`202`) |
 | `GET` | `/projects/{project_id}/analysis-runs/{run_id}` | Viewer | Run status/counts |
 | `POST` | `/projects/{project_id}/analysis-runs/{run_id}/cancel` | Member | Request cancellation (`202`) |
 | `GET` | `/projects/{project_id}/analysis-runs/{run_id}/summary` | Viewer | Structural and graph availability summary |

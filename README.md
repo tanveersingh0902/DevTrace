@@ -11,6 +11,7 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## What works today
 
+- An interactive architecture explorer in the browser. From a repository page, members analyze a snapshot, generate its dependency graph and follow both jobs live; everyone in the project can then pan, zoom and search a React Flow canvas of files, modules, symbols, packages and unresolved references, filter by node and relationship kind or hide type-only imports, explore bounded incoming/outgoing neighborhoods, inspect source lines and evidence for any relationship, and highlight circular dependencies. Every view is a shareable deep link and states when it is bounded by server limits. [Phase 6 explorer](docs/PHASE_6_MILESTONES.md)
 - Members can build versioned dependency graphs (`depgraph-1`) asynchronously from completed structural analysis runs using durable worker jobs, then inspect graph summaries, coupling metrics, circular dependencies, bounded BFS neighborhoods, paginated nodes/edges/files/symbols, and relationship source evidence through the explorer API. [Phase 5 specification and Phase 6 handoff](docs/PHASE_5_MILESTONES.md)
 - Members can start structural analysis of a published snapshot through the API. Viewers can poll its status and see extraction counts and diagnostics. The worker indexes JavaScript, JSX, TypeScript and TSX. [Phase 4 contracts and smoke test](docs/PHASE_4_MILESTONES.md)
 
@@ -27,13 +28,13 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## Planned features and roadmap
 
-Phase 3 merged through PR #19 and Phase 4 merged through PR #21 (`e2be06d`) with passing hosted CI. Phase 5 adds durable JS/TS dependency resolution, NetworkX graph persistence and bounded explorer APIs (`20261202_0008`). The interactive React Flow explorer is planned for Phase 6. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
+Phase 4 merged through PR #21 (`e2be06d`) and Phase 5 through PR #23 (`a0791f0`), both with passing hosted CI. Phase 6 adds the interactive React Flow architecture explorer on top of the Phase 5 APIs; it is implemented locally and awaiting review. Static execution-flow visualization is planned for Phase 7. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
 
 ## Stack and architecture
 
 | Layer | Current implementation |
 | --- | --- |
-| Browser | React, TypeScript, React Router, Vite, Tailwind CSS, Axios |
+| Browser | React, TypeScript, React Router, Vite, Tailwind CSS, Axios, React Flow (`@xyflow/react`), dagre layout |
 | API & Worker | Python, FastAPI, Pydantic Settings, Argon2id, Tree-sitter, NetworkX |
 | Persistence | PostgreSQL, SQLAlchemy 2, psycopg 3, Alembic |
 | Verification | pytest, Vitest, React Testing Library, TypeScript compiler |
@@ -208,7 +209,7 @@ Set-Location frontend
 npm.cmd run dev
 ```
 
-Open `https://localhost:5173`, then select a project and its **Repositories** tab.
+Open `https://localhost:5173`, then select a project and its **Repositories** tab. After an import, choose a snapshot under **Structural analysis and architecture explorer**, select **Analyze snapshot**, then **Generate graph** to open the explorer.
 
 ## Verification
 

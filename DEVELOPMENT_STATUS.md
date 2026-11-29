@@ -1,8 +1,23 @@
 # Development Status
 
+## Phase 6 · Interactive architecture explorer
+
+Implemented locally on `feature/architecture-explorer` from Phase 5 merge `a0791f0` (PR #23). Not yet committed, pushed or reviewed; hosted CI has not run for this work. [Explorer contract, acceptance and Phase 7 handoff](docs/PHASE_6_MILESTONES.md)
+
+| Local Windows check | Observed result |
+| --- | --- |
+| Full backend suite with PostgreSQL (`pytest backend/tests -ra`) | **272 passed**, zero skipped (baseline 270 + run-list filter test + upload lock regression test). The two existing warnings (Starlette `TestClient` deprecation, deliberate duplicate ZIP name) |
+| Upload lock regression | Fails against the original route (the API stops answering while an upload waits for the project lock) and passes with the fix |
+| Alembic CLI in an isolated schema | `upgrade head`, `check`, `downgrade 20261201_0007`, `upgrade head`, `check`: zero drift. Phase 6 adds no migration; head stays `20261202_0008` |
+| Frontend (`tsc -b`, `vitest --run`, `vite build`) | `tsc -b` passed. **55 passed** (29 baseline + 26 explorer). Production build passed; the explorer is a lazy chunk (285 kB, 93 kB gzip) and the main bundle dropped to 304 kB |
+| Browser acceptance (headless Chrome over CDP, real API, worker, PostgreSQL and Vite HTTPS) | **21 of 21 checks passed**, zero browser console errors. Import → structural analysis → graph generation → exploration on the Phase 5 fixture (48 nodes, 78 edges, 1 cycle). 13 screenshots in `docs/screenshots/phase6` |
+| `git diff --check` | Passed |
+
+Browser acceptance found four defects, all fixed with tests: the ZIP upload route blocked the event loop on the project write lock (pre-existing, froze the whole API), sign-in during session restoration dropped explorer query strings, zero-based Phase 4 lines were shown as-is, and the run selector kept a stale status.
+
 ## Phase 5 · Dependency graph engine and explorer API
 
-Implemented locally on `feature/dependency-graph` from Phase 4 PR #21 (`e2be06d`). Revision `20261202_0008` extends `jobs` (`DEPENDENCY_GRAPH` kind and `source_run_id`) and adds `dependency_graphs`, `graph_nodes`, and `graph_edges` with PostgreSQL immutability triggers, deterministic JS/TS resolution (`depgraph-1`), NetworkX `MultiDiGraph` construction with coupling metrics and SCC circular dependency detection, durable worker processing, bounded explorer APIs and typed frontend contracts prepared for Phase 6. [Specification and Phase 6 handoff](docs/PHASE_5_MILESTONES.md)
+Merged through PR #23 (`a0791f0`) with passing hosted CI. Originally implemented on `feature/dependency-graph` from Phase 4 PR #21 (`e2be06d`). Revision `20261202_0008` extends `jobs` (`DEPENDENCY_GRAPH` kind and `source_run_id`) and adds `dependency_graphs`, `graph_nodes`, and `graph_edges` with PostgreSQL immutability triggers, deterministic JS/TS resolution (`depgraph-1`), NetworkX `MultiDiGraph` construction with coupling metrics and SCC circular dependency detection, durable worker processing, bounded explorer APIs and typed frontend contracts prepared for Phase 6. [Specification and Phase 6 handoff](docs/PHASE_5_MILESTONES.md)
 
 | Local Windows check | Observed result |
 | --- | --- |

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Card } from "../../components/Card";
 import { Button } from "../../components/Button";
@@ -10,8 +10,10 @@ import { useResource } from "./useResource";
 import { errorMessage } from "../../lib/errors";
 import { RepositoryList } from "../repositories/RepositoryList";
 import { RepositoryPage } from "../repositories/RepositoryPage";
+// React Flow and the layout engine load only when an explorer route opens.
+const ExplorerPage = lazy(() => import("../explorer/ExplorerPage").then(module => ({ default: module.ExplorerPage })));
 
-export function ProjectPage({ id, tab, repositoryId }: { id: string; tab: string; repositoryId?: string }) {
+export function ProjectPage({ id, tab, repositoryId, runId }: { id: string; tab: string; repositoryId?: string; runId?: string }) {
   const project = useResource(useCallback(() => projects.get(id), [id]));
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -36,8 +38,11 @@ export function ProjectPage({ id, tab, repositoryId }: { id: string; tab: string
         <div><dt>Updated</dt><dd>{new Date(data.updated_at).toLocaleDateString()}</dd></div></dl></Card>
       <Card title="Repository intake" description="Register public GitHub repositories or ZIP archives and import immutable source snapshots.">
         <Link className="text-link" to={base + "/repositories"}>View repositories</Link></Card>
-      <Card title="Repository analysis" description="Planned for a future release. Dependency graphs and analysis will appear here."/>
-    </> : tab === "repositories" ? (repositoryId ? <RepositoryPage key={repositoryId} project={data} repositoryId={repositoryId}/>
+      <Card title="Architecture explorer" description="Analyze an imported snapshot from its repository page, generate the dependency graph and explore files, modules, symbols and packages.">
+        <Link className="text-link" to={base + "/repositories"}>Choose a repository</Link></Card>
+    </> : tab === "repositories" ? (repositoryId && runId ? <Suspense fallback={<LoadingState title="Loading explorer"/>}>
+        <ExplorerPage key={repositoryId + runId} project={data} repositoryId={repositoryId} runId={runId}/></Suspense>
+      : repositoryId ? <RepositoryPage key={repositoryId} project={data} repositoryId={repositoryId}/>
       : <RepositoryList project={data}/>) : tab === "members" ? <Members project={data} transferred={() => {
       setNotice("Ownership transferred. Your role is now ADMIN."); project.reload();
     }}/> : tab === "settings" && edit ? <>

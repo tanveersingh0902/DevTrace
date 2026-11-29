@@ -76,4 +76,86 @@ button, input { font: inherit; }
   .snapshot-meta { @apply mt-4 grid gap-3 text-sm sm:grid-cols-2; }
   .snapshot-meta dt { @apply text-slate-400; }
   .snapshot-meta dd { @apply m-0 mt-1 break-all; }
+
+  /* Phase 6 architecture explorer */
+  .shell-wide { @apply mx-auto w-full max-w-[1800px] px-4 sm:px-6; }
+  h4 { @apply mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400; }
+  .tabs button { @apply border-b-2 border-transparent py-3; }
+  .tabs button.active { @apply border-cyan-300 text-cyan-200; }
+  .run-switcher { @apply w-full min-w-0 max-w-md; }
+  .run-switcher select { @apply w-full min-w-0 truncate; }
+  .explorer-grid { @apply grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)_360px]; }
+  .explorer-side { @apply min-w-0 space-y-4 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:pr-1; }
+  .explorer-main { @apply min-w-0 space-y-2; }
+  .explorer-inspector { @apply min-w-0 overflow-x-hidden rounded-xl border border-slate-800 bg-slate-900/70 p-4 lg:col-span-2 xl:col-span-1 xl:max-h-[calc(100vh-11rem)] xl:overflow-y-auto; }
+  .side-section { @apply space-y-2 rounded-xl border border-slate-800 bg-slate-900/70 p-4; }
+  .side-title { @apply text-sm font-semibold text-slate-100; }
+  .notice-info { @apply flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-xs text-slate-400; }
+  .notice-warn { @apply flex items-start gap-2 rounded-lg border border-amber-800 bg-amber-950/60 px-3 py-2 text-xs text-amber-100; }
+  .view-bar { @apply flex flex-wrap items-center gap-3 text-sm text-slate-300; }
+  .graph-frame { @apply relative h-[62vh] min-h-[420px] overflow-hidden rounded-xl border border-slate-800 bg-slate-950 lg:h-[calc(100vh-15rem)]; }
+  .graph-frame-fullscreen { @apply fixed inset-0 z-50 h-screen rounded-none border-0; }
+  .graph-frame:fullscreen { @apply h-screen rounded-none; }
+  .graph-toolbar { @apply flex gap-1 rounded-lg border border-slate-700 bg-slate-900/90 p-1; }
+  .graph-tool { @apply grid size-8 place-items-center rounded-md text-slate-300 hover:bg-slate-800 hover:text-white; }
+  .graph-legend { @apply hidden gap-4 rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-2 text-[11px] text-slate-300 md:flex; }
+  .graph-legend li { @apply flex items-center gap-1.5; }
+  .legend-dot { @apply inline-block size-2.5 rounded-full; }
+  .legend-line { @apply inline-block w-5 border-t-2 border-cyan-400; }
+  .legend-dotted { @apply border-dotted border-slate-300; }
+  .legend-dashed { @apply border-dashed border-rose-400; }
+  .graph-node { @apply w-[230px] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-left text-xs text-slate-100 shadow-panel transition-opacity; }
+  .graph-node-file { @apply border-l-4 border-l-cyan-400; }
+  .graph-node-module { @apply border-l-4 border-l-indigo-400; }
+  .graph-node-symbol { @apply border-l-4 border-l-emerald-400; }
+  .graph-node-external { @apply border-l-4 border-l-amber-400 bg-slate-900/80; }
+  .graph-node-unresolved { @apply border-dashed border-rose-500 border-l-4 border-l-rose-400 bg-rose-950/40; }
+  .graph-node-selected { @apply ring-2 ring-cyan-300; }
+  .graph-node-highlighted { @apply border-cyan-600; }
+  .graph-node-center { @apply outline outline-2 outline-offset-2 outline-amber-300; }
+  .graph-node-cycle { @apply ring-2 ring-rose-500; }
+  .graph-node-dimmed { @apply opacity-35; }
+  .graph-node-label { @apply truncate font-medium; }
+  .graph-node-meta { @apply mt-1 flex items-center gap-1.5 text-[10px] text-slate-400; }
+  .graph-node-badge { @apply rounded bg-slate-800 px-1 py-px text-slate-300; }
+  .graph-edge-label { @apply pointer-events-none absolute rounded border border-slate-700 bg-slate-900 px-1.5 py-px text-[10px] text-slate-200; }
+  .graph-edge-label-selected { @apply border-cyan-600 text-cyan-100; }
+  .react-flow__node:focus-visible { @apply outline outline-2 outline-cyan-300; }
+  .pill { @apply inline-flex shrink-0 rounded border border-slate-700 bg-slate-800 px-1.5 py-px text-[10px] text-slate-300; }
+  .pill-high { @apply border-emerald-800 text-emerald-200; }
+  .pill-medium { @apply border-cyan-800 text-cyan-200; }
+  .pill-low { @apply border-amber-800 text-amber-200; }
+  .pill-none { @apply border-rose-800 text-rose-200; }
+  .result-list { @apply max-h-72 space-y-1 overflow-y-auto; }
+  .result-row { @apply flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-slate-800; }
+  .tree { @apply max-h-96 overflow-auto text-sm; }
+  .tree-level { @apply ml-3 border-l border-slate-800 pl-1; }
+  .tree-row { @apply flex w-full cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-left text-slate-300 hover:bg-slate-800; }
+  .tree summary { list-style: none; }
+  .tree summary::-webkit-details-marker { display: none; }
+  details[open] > summary .tree-chevron { transform: rotate(90deg); }
+  .tree-file-selected { @apply bg-cyan-950 text-cyan-100; }
+  .eyebrow { @apply font-mono text-xs uppercase tracking-wide text-cyan-300; }
+  .inspector-title { @apply mt-1 whitespace-normal break-all text-base; }
+  .inspector-fields { @apply grid gap-2 text-sm; }
+  .inspector-fields dt { @apply text-xs text-slate-400; }
+  .inspector-fields dd { @apply m-0 min-w-0; overflow-wrap: anywhere; }
+  .inspector-section { @apply border-t border-slate-800 pt-3; }
+  .inspector-list { @apply max-h-56 space-y-1 overflow-y-auto text-xs; }
+  .relation-row { @apply flex w-full items-center gap-1.5 rounded px-1 py-1 text-left text-xs hover:bg-slate-800; }
+  .relation-kind { @apply shrink-0 text-slate-400; }
+  .relation-ends { @apply flex items-center gap-2 text-sm; }
+  .evidence { @apply max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-slate-800 bg-slate-950 p-2 font-mono text-xs text-slate-200; }
+  .stat-grid { @apply grid grid-cols-2 gap-2; }
+  .stat { @apply rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2; }
+  .stat dt { @apply text-[11px] text-slate-400; }
+  .stat dd { @apply m-0 font-mono text-base text-slate-100; }
+  .count-list { @apply grid grid-cols-2 gap-x-4 gap-y-1 text-xs; }
+  .count-list div { @apply flex justify-between gap-2; }
+  .count-list dt { @apply text-slate-400; }
+  .metric-table { @apply mt-3 w-full table-fixed text-xs; }
+  .metric-table th { @apply pb-1 text-left font-medium text-slate-400; }
+  .metric-table th:first-child { @apply w-3/5; }
+  .metric-table td { @apply truncate py-0.5 font-mono; }
+  .cycle-row { @apply rounded-lg border border-rose-900 bg-rose-950/30 p-3; }
 }

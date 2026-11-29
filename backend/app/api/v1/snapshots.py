@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from app.acquisition.zip import ZipProvider
@@ -57,11 +58,17 @@ def snapshot(project_id: UUID, repository_id: UUID, snapshot_id: UUID, service: 
 
 @router.post("/upload", status_code=201)
 async def upload(project_id: UUID, repository_id: UUID, request: Request, service: Service):
-    service.projects.require(project_id, Role.ADMIN)
-    repository = service.lookup(project_id, repository_id)
-    if repository.source_type != "ZIP_UPLOAD":
-        raise ApplicationError(409, "source_type_mismatch", "A ZIP repository is required.")
-    service.db.rollback()
+    # Database work here is synchronous and can wait on project row locks. It runs in the threadpool so a
+    # lock wait never blocks the event loop that concurrent requests need to finish and release their locks.
+    def admit():
+        service.projects.require(project_id, Role.ADMIN)
+        found = service.lookup(project_id, repository_id)
+        if found.source_type != "ZIP_UPLOAD":
+            raise ApplicationError(409, "source_type_mismatch", "A ZIP repository is required.")
+        service.db.rollback()
+        return found
+
+    repository = await run_in_threadpool(admit)
     settings = request.app.state.settings
     received = 0
 
@@ -96,15 +103,20 @@ async def upload(project_id: UUID, repository_id: UUID, request: Request, servic
                             "archive_sha256": acquired.artifact.archive_sha256,
                             "byte_count": acquired.artifact.byte_count,
                         })
-                        service.projects.require(project_id, Role.ADMIN, write=True)
-                        service.lookup(project_id, repository_id)
-                        storage.publish(stage, identifier)
-                        published = True
-                        record_repository_event(service.db, "repository.upload_accepted", service.projects.actor_id,
-                                                project_id, service.projects.request_id, repository_id)
-                        service.db.flush()
-                        commit_started = True
-                        service.db.commit()
+                        def publish():
+                            nonlocal published, commit_started
+                            service.projects.require(project_id, Role.ADMIN, write=True)
+                            service.lookup(project_id, repository_id)
+                            storage.publish(stage, identifier)
+                            published = True
+                            record_repository_event(service.db, "repository.upload_accepted",
+                                                    service.projects.actor_id, project_id,
+                                                    service.projects.request_id, repository_id)
+                            service.db.flush()
+                            commit_started = True
+                            service.db.commit()
+
+                        await run_in_threadpool(publish)
         return {"upload_id": identifier, "repository_id": repository_id, "status": "STAGED"}
     except BaseException as exc:
         service.db.rollback()
