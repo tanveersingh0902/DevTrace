@@ -1,4 +1,9 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
+
+// The first explorer test also loads the lazy React Flow chunk, which can exceed the 1 s default
+// on a cold Windows run. Queries still resolve as soon as the element appears.
+configure({ asyncUtilTimeout: 3000 });
 
 // jsdom lacks the layout APIs React Flow measures with. These shims report fixed sizes so nodes render.
 class ResizeObserverShim {

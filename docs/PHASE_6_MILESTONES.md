@@ -2,7 +2,7 @@
 
 Phase 6 turns the Phase 5 dependency graph APIs into a browser workspace. Project members analyze an imported snapshot, generate its dependency graph and explore it on an interactive React Flow canvas. Viewers explore read-only. The explorer only renders static relationships extracted from source text. It never executes repository code and never presents imports as runtime calls.
 
-Baseline: Phase 5 merged through PR #23 (`a0791f0`) with passing hosted CI (270 backend tests, 29 frontend tests, migration `20261202_0008`). Phase 6 adds no migration.
+Baseline: Phase 5 merged through PR #23 (`a0791f0`) with passing hosted CI (270 backend tests, 29 frontend tests, migration `20261202_0008`). Phase 6 adds no migration. Phase 6 merged in PR #25 at `9968c94` with successful hosted CI (272 backend tests and 55 frontend tests).
 
 ## Workflow and routes
 

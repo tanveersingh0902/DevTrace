@@ -14,6 +14,7 @@ class JobKind(StrEnum):
     GITHUB_IMPORT = "GITHUB_IMPORT"
     ZIP_IMPORT = "ZIP_IMPORT"
     STRUCTURAL = "STRUCTURAL"
+    EXECUTION_FLOW = "EXECUTION_FLOW"
     DEPENDENCY_GRAPH = "DEPENDENCY_GRAPH"
 
 
@@ -51,16 +52,16 @@ class Job(Timestamps, Base):
 
     __tablename__ = "jobs"
     __table_args__ = (
-        CheckConstraint("kind IN ('GITHUB_IMPORT','ZIP_IMPORT','STRUCTURAL','DEPENDENCY_GRAPH')", name="ck_job_kind"),
+        CheckConstraint("kind IN ('GITHUB_IMPORT','ZIP_IMPORT','STRUCTURAL','DEPENDENCY_GRAPH','EXECUTION_FLOW')", name="ck_job_kind"),
         CheckConstraint("status IN ('QUEUED','RUNNING','SUCCEEDED','FAILED','CANCELLED')", name="ck_job_status"),
         CheckConstraint("stage IN ('QUEUED','ACQUIRING','EXTRACTING','PUBLISHING','COMPLETE')", name="ck_job_stage"),
         CheckConstraint("(kind = 'ZIP_IMPORT' AND upload_id IS NOT NULL AND requested_ref IS NULL)"
                         " OR (kind = 'GITHUB_IMPORT' AND upload_id IS NULL)"
                         " OR (kind = 'STRUCTURAL' AND upload_id IS NULL AND requested_ref IS NULL)"
-                        " OR (kind = 'DEPENDENCY_GRAPH' AND upload_id IS NULL AND requested_ref IS NULL)",
+                        " OR (kind IN ('DEPENDENCY_GRAPH','EXECUTION_FLOW') AND upload_id IS NULL AND requested_ref IS NULL)",
                         name="ck_job_source"),
         CheckConstraint("(kind = 'STRUCTURAL' AND input_snapshot_id IS NOT NULL AND source_run_id IS NULL)"
-                        " OR (kind = 'DEPENDENCY_GRAPH' AND input_snapshot_id IS NOT NULL AND source_run_id IS NOT NULL)"
+                        " OR (kind IN ('DEPENDENCY_GRAPH','EXECUTION_FLOW') AND input_snapshot_id IS NOT NULL AND source_run_id IS NOT NULL)"
                         " OR (kind IN ('GITHUB_IMPORT','ZIP_IMPORT') AND input_snapshot_id IS NULL AND source_run_id IS NULL)",
                         name="ck_job_input"),
         CheckConstraint("max_attempts BETWEEN 1 AND 10 AND attempt_count BETWEEN 0 AND max_attempts AND fence >= 0",
@@ -75,11 +76,15 @@ class Job(Timestamps, Base):
         CheckConstraint("error_code IS NULL OR error_code ~ '^[a-z_]{1,64}$'", name="ck_job_error"),
         CheckConstraint("resolved_revision IS NULL OR resolved_revision ~ '^[0-9a-f]{40}$'", name="ck_job_revision"),
         Index("uq_jobs_active_repository", "repository_id", unique=True,
-              postgresql_where=text("status IN ('QUEUED','RUNNING') AND kind NOT IN ('STRUCTURAL','DEPENDENCY_GRAPH')")),
+              postgresql_where=text("status IN ('QUEUED','RUNNING') AND kind IN ('GITHUB_IMPORT','ZIP_IMPORT')")),
         Index("uq_jobs_active_graph_run", "source_run_id", unique=True,
               postgresql_where=text("status IN ('QUEUED','RUNNING') AND kind = 'DEPENDENCY_GRAPH'")),
         Index("uq_jobs_succeeded_graph_run", "source_run_id", unique=True,
               postgresql_where=text("status = 'SUCCEEDED' AND kind = 'DEPENDENCY_GRAPH'")),
+        Index("uq_jobs_active_flow_run", "source_run_id", unique=True,
+              postgresql_where=text("status IN ('QUEUED','RUNNING') AND kind = 'EXECUTION_FLOW'")),
+        Index("uq_jobs_succeeded_flow_run", "source_run_id", unique=True,
+              postgresql_where=text("status = 'SUCCEEDED' AND kind = 'EXECUTION_FLOW'")),
         Index("uq_jobs_idempotency", "requested_by", "idempotency_key", unique=True,
               postgresql_where=text("idempotency_key IS NOT NULL")),
         Index("ix_jobs_claimable", "available_at", "created_at", postgresql_where=text("status = 'QUEUED'")),

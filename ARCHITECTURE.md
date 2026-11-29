@@ -1,6 +1,6 @@
 # DevTrace Architecture
 
-**Status** · Phase 5 dependency graph engine and explorer APIs merged through PR #23 (`a0791f0`). Phase 6 interactive architecture explorer implemented locally.
+**Status** · Phase 5 dependency graph engine and explorer APIs merged through PR #23 (`a0791f0`). Phase 6 merged through PR #25 (`9968c94`). Phase 7 adds static execution flows. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
 
 **Last updated** · 2026-11-29
 
@@ -69,6 +69,10 @@ paths by default; record parser errors as diagnostics where possible; record pro
 source span, extractor version, and confidence. Ship one chosen language first
 (TypeScript/JavaScript recommended) with fixture tests. Unsupported content is reported,
 never implied to be fully analyzed.
+
+## Static execution flows
+
+The flow worker reads verified source one file at a time and passes it to the existing supervised Tree-sitter child process. Extraction associates a call with its lexical caller, records the call site and identifies direct references. Resolution joins imports to local exports using Phase 5 module probing. A directed graph of resolved calls supplies recursive components. Route registrations contribute separate handler edges. The worker checks project membership again and publishes nodes, relationships, summary and terminal job status in one fenced transaction. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
 
 ## Graph model
 

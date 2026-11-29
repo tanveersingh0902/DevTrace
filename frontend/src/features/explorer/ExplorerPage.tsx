@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Circle, CircleCheck, CircleDot, Network } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
@@ -14,6 +14,7 @@ import {
 } from "./labels";
 import { usePolling } from "./usePolling";
 import { useRequest } from "./useRequest";
+import { FlowWorkspace } from "./FlowWorkspace";
 import { Workspace } from "./Workspace";
 
 const conflictMessages = { job_finished: "This job has already finished.", job_not_retryable: "Only failed or cancelled jobs can be retried." };
@@ -156,6 +157,8 @@ function GraphLifecycle({ project, run }: { project: Project; run: AnalysisRun }
 
 export function ExplorerPage({ project, repositoryId, runId }: { project: Project; repositoryId: string; runId: string }) {
   const p = project.id;
+  const [query, setQuery] = useSearchParams();
+  const flowView = query.get("view") === "flow";
   const repository = useResource(useCallback(() => repositories.get(p, repositoryId), [p, repositoryId]));
   const [revision, setRevision] = useState(0);
   const run = usePolling<AnalysisRun>(runId + ":" + revision, signal => analysis.get(p, runId, signal),
@@ -177,7 +180,14 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
     </div>
     {!data ? <LoadingState title="Loading analysis run"/> : mismatch ?
       <ErrorState title="Analysis run unavailable" description="This run belongs to a different repository."/> :
-      data.status === "completed" ? <GraphLifecycle key={data.id} project={project} run={data}/> :
+      data.status === "completed" ? <>
+        <nav className="actions" aria-label="Explorer view">
+          <Button aria-pressed={!flowView} variant={flowView ? "secondary" : "primary"} onClick={() => setQuery({})}>Dependencies</Button>
+          <Button aria-pressed={flowView} variant={flowView ? "primary" : "secondary"} onClick={() => setQuery({ view: "flow" })}>Execution flow</Button>
+        </nav>
+        {flowView ? <FlowWorkspace key={data.id} project={project} runId={data.id}/> :
+          <GraphLifecycle key={data.id} project={project} run={data}/>}
+      </> :
       <RunLifecycle project={project} run={data} refresh={() => setRevision(n => n + 1)} poll={run}/>}
   </div>;
 }

@@ -15,7 +15,7 @@ export function topologyKey(nodes: GraphNode[], edges: GraphEdge[], direction: L
  * Layered layout with dagre. Parallel edges between one pair only add one layout constraint, so
  * multiplicity does not distort ranks. Edges whose endpoint is not visible are ignored.
  */
-export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: LayoutDirection): Map<string, Position> {
+export function layoutGraph(nodes: Pick<GraphNode, "id">[], edges: Pick<GraphEdge, "source" | "target">[], direction: LayoutDirection): Map<string, Position> {
   const graph = new dagre.graphlib.Graph({ multigraph: false });
   graph.setGraph({ rankdir: direction, nodesep: 28, ranksep: 90, marginx: 20, marginy: 20 });
   graph.setDefaultEdgeLabel(() => ({}));

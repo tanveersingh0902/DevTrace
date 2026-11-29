@@ -401,3 +401,33 @@ describe("interactive explorer", () => {
     expect(container.textContent).not.toContain("‮");
   });
 });
+describe("execution flow", () => {
+  it("exposes generation to members and refreshes the flow lifecycle", async () => {
+    let status = "not_started";
+    apiClient.defaults.adapter = serve("MEMBER", ({ url, method }) => {
+      if (url === runBase + "/flow" && method === "post") { status = "queued"; return [202, { status }]; }
+      if (url.endsWith("/flow/status")) return [200, { status, stage: "QUEUED" }];
+    });
+    display(explorer + "?view=flow");
+    fireEvent.click(await screen.findByRole("button", { name: "Generate execution flow" }));
+    expect(await screen.findByRole("button", { name: "Cancel flow generation" })).toBeInTheDocument();
+    expect(calls.find(c => c.method === "post")?.config.headers["Idempotency-Key"]).toBeTruthy();
+  });
+  it("lets viewers inspect unresolved evidence in a bounded projection", async () => {
+    const site = { id: "site", source: A.id, target: null, path: A.path, start_line: 2, start_column: 1,
+      expression: "dispatch[key]", evidence: "dynamic callee binding", kind: "call", resolution: "dynamic", confidence: "none" };
+    apiClient.defaults.adapter = serve("VIEWER", ({ url }) => {
+      if (url.endsWith("/flow/status")) return [200, { status: "completed" }];
+      if (url.endsWith("/flow/routes")) return [200, empty];
+      if (url.endsWith("/flow/relationships/site")) return [200, site];
+      if (url.endsWith("/flow")) return [200, { nodes: [], edges: [site], limits: { max_nodes: 5, max_edges: 5, depth: 1 },
+        summary: { nodes: 10, relationships: 12, recursive_components: 0 }, truncated: true }];
+    });
+    display(explorer + "?view=flow");
+    fireEvent.change(await screen.findByLabelText("Inspect relationship"), { target: { value: "site" } });
+    expect(await screen.findByText("dynamic callee binding")).toBeInTheDocument();
+    expect(screen.getByText(/Truncated view/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Generate execution flow" })).toBeNull();
+    expect(location).toContain("relationship=site");
+  });
+});

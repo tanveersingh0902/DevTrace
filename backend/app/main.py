@@ -56,6 +56,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         logger.info("application started")
+        # Origins are not secret. Logging them exposes a shell CORS_ORIGINS that overrides .env.
+        logger.info("trusted browser origins: %s", ", ".join(settings.cors_origins))
         yield
         database.dispose()
         logger.info("application stopped")

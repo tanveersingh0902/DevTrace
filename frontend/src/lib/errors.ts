@@ -27,8 +27,11 @@ const codes: Record<string, string> = {
   edge_not_found: "The relationship is unavailable in this run.",
   file_not_found: "The file is not part of this analysis run.",
   symbol_not_found: "The symbol is not part of this analysis run.",
-  invalid_path: "The file path is invalid."
+  invalid_path: "The file path is invalid.",
+  csrf_failed: "The API does not trust this page's address. Open DevTrace at an origin listed in the API's CORS_ORIGINS setting."
 };
+
+const UNREACHABLE = "The DevTrace API could not be reached. Check that the API server is running, then try again.";
 
 /** The stable API error code of a failed request, or an empty string. */
 export function errorCode(error: unknown): string {
@@ -41,6 +44,15 @@ export function errorMessage(error: unknown, overrides: Record<string, string> =
   const code = errorCode(error);
   if (overrides[code]) return overrides[code];
   if (codes[code]) return codes[code];
+  if (axios.isAxiosError(error) && !axios.isCancel(error)) {
+    if (!response && (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT"))
+      return "The DevTrace API did not respond in time. Try again.";
+    if (!response) return UNREACHABLE;
+    // Every API error has a problem body with a code and an X-Request-ID header. Browsers hide that header
+    // on cross-origin calls, so either signal marks a 5xx as the API's own; with neither, a proxy failed.
+    const fromApi = code !== "" || !!response.headers?.["x-request-id"];
+    if (response.status >= 500 && !fromApi) return UNREACHABLE;
+  }
   switch (response?.status) {
     case 401: return "Sign-in failed. Check your email and password or sign in again.";
     case 403: return "Your account does not have permission for this action.";

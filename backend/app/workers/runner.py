@@ -22,6 +22,7 @@ from app.acquisition.zip import ZipProvider
 from app.analysis import processor
 from app.core.config import Settings
 from app.dependencies import processor as dep_processor
+from app.flows import processor as flow_processor
 from app.models.job import JobKind
 from app.services.projects import Projects
 from app.source.service import KEEP, SnapshotProcessor
@@ -113,6 +114,9 @@ class Worker:
             projects = Projects(db, claim.requested_by, f"job-{claim.job_id}")
             if claim.kind == JobKind.STRUCTURAL:
                 processor.process(projects, self.settings, claim, lease, self.store.finalizer(claim))
+                return
+            if claim.kind == JobKind.EXECUTION_FLOW:
+                flow_processor.process(projects, self.settings, claim, lease, self.store.finalizer(claim))
                 return
             if claim.kind == JobKind.DEPENDENCY_GRAPH:
                 dep_processor.process(projects, self.settings, claim, lease, self.store.finalizer(claim))

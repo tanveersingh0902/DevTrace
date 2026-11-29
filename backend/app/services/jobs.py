@@ -125,21 +125,24 @@ class Jobs:
             from app.services.analysis import submit
             job, created = submit(self, project_id, previous.repository_id, previous.input_snapshot_id, None, key, previous)
             return self.detail(job), created
-        if previous.kind == JobKind.DEPENDENCY_GRAPH:
+        if previous.kind in (JobKind.DEPENDENCY_GRAPH, JobKind.EXECUTION_FLOW):
             from app.services.graph import submit_graph_job
-            job, created = submit_graph_job(self, project_id, previous.source_run_id, key, previous=previous)
+            job, created = submit_graph_job(self, project_id, previous.source_run_id, key, previous=previous,
+                                            flow=previous.kind == JobKind.EXECUTION_FLOW)
             return self.detail(job), created
         job, created = self.enqueue(project_id, previous.repository_id, upload_id=previous.upload_id,
                                     requested_ref=previous.requested_ref, key=key, retry_of=previous)
         return self.detail(job), created
 
-    def cancel(self, project_id: UUID, job_id: UUID, *, analysis_only=False, graph_only=False):
+    def cancel(self, project_id: UUID, job_id: UUID, *, analysis_only=False, graph_only=False, flow_only=False):
         """Queued jobs end immediately. Running jobs stop at the worker's next safe checkpoint."""
-        member_role = analysis_only or graph_only
+        member_role = analysis_only or graph_only or flow_only
         self.projects.require(project_id, Role.MEMBER if member_role else Role.ADMIN, write=True)
         job = store.scoped_job(self.db, project_id, job_id, lock=True)
         if job is None or (analysis_only and job.kind != JobKind.STRUCTURAL) or (
             graph_only and job.kind != JobKind.DEPENDENCY_GRAPH
+        ) or (
+            flow_only and job.kind != JobKind.EXECUTION_FLOW
         ):
             raise not_found()
         if job.status not in CANCELLABLE:

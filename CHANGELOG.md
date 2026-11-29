@@ -6,6 +6,8 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Added
 
+- A separate `EXECUTION_FLOW` job builds immutable `flow-1` results from verified snapshots. The explorer shows inferred call sites, route handlers, recursive components, bounded paths and evidence. Migration `20261203_0009` adds flow storage. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
+
 - Phase 6 adds the interactive architecture explorer: repository-scoped analysis runs and submission, structural and graph job polling with cancel/retry by role, a lazy-loaded React Flow canvas with dagre layout, custom file/module/symbol/external/unresolved nodes, parallel-preserving directed edges with multiplicity, confidence, resolution and type-only styling, minimap, controls, fit view and fullscreen, debounced search, file tree, node/relationship/type-only filters, bounded neighborhood focus and expansion, node and relationship inspectors with one-based source lines and evidence, metrics, coupling and circular dependency highlighting, deep links and truncation notices. [Explorer contract](docs/PHASE_6_MILESTONES.md)
 - `GET /analysis-runs` accepts optional `repository_source_id` and `snapshot_id` filters for repository-scoped run navigation.
 
