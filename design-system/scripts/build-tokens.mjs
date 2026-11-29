@@ -130,6 +130,13 @@ const outputs = { "tokens/tokens.css": css, "tokens/tailwind.preset.js": preset,
 if (process.argv.includes("--check")) {
   const stale = Object.entries(outputs).filter(([file, text]) =>
     !existsSync(join(DS, file)) || readText(join(DS, file)) !== text).map(([file]) => file);
+const tree = loadTokens();
+const colorDoc = join(DS, "foundations", "color.md");
+const outputs = { "tokens/tokens.css": buildCss(tree), "tokens/tailwind.preset.js": buildPreset(tree),
+  "foundations/color.md": buildColorDoc(tree, readFileSync(colorDoc, "utf8")) };
+if (process.argv.includes("--check")) {
+  const stale = Object.entries(outputs).filter(([file, text]) =>
+    !existsSync(join(DS, file)) || readFileSync(join(DS, file), "utf8") !== text).map(([file]) => file);
   if (stale.length) { console.error("Stale generated files: " + stale.join(", ")); process.exit(1); }
   console.log("Generated token files are up to date.");
 } else {

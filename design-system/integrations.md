@@ -4,6 +4,8 @@ How each library joins DevTrace without breaking the AURA 0 non-negotiables. Ver
 2026-11-30 ([dependency report](validation/dependency-compatibility.md)). **Installed in AURA 2:** Radix (slot, dialog, alert-dialog,
 tabs, tooltip, dropdown-menu), class-variance-authority, clsx, tailwind-merge 2.6, tailwindcss-animate, Sonner and the two
 font packages. Everything else is added only in the phase that first uses it.
+2026-11-30 ([dependency report](validation/dependency-compatibility.md)). **Nothing here is installed yet**: each
+library is added only in the phase that first uses it.
 
 ## Tailwind CSS
 
@@ -12,6 +14,9 @@ font packages. Everything else is added only in the phase that first uses it.
   `frontend/src/styles/tokens.css` and `frontend/tailwind.preset.js` that `build-tokens.mjs` keeps in sync):
   ```ts
   import preset from "./tailwind.preset.js";
+- Load `design-system/tokens/tokens.css` before the app stylesheet; add the preset to `frontend/tailwind.config.ts`:
+  ```ts
+  import preset from "../design-system/tokens/tailwind.preset.js";
   export default { presets: [preset], content: ["./index.html", "./src/**/*.{ts,tsx}"], plugins: [animate] } satisfies Config;
   ```
   Remove the legacy `colors.accent` cyan extension, which would shadow the shadcn `accent` alias. Verified: the preset compiles with the installed Tailwind 3.4, including opacity modifiers (`bg-surface-1/80`).
