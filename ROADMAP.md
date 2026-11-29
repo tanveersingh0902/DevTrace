@@ -8,8 +8,8 @@ The browser workspace supports registration, session restoration and role-aware 
 | 1 · Foundation | Complete | React shell, FastAPI probes and metadata, PostgreSQL migrations, and test harnesses |
 | 2 · Identity and project access | Merged | M4 merged through PR #12 with passing hosted CI. |
 | 3 · Repository intake | Merged | PR #19 passed hosted CI. Manual browser acceptance is tracked separately. [Milestone gates](docs/PHASE_3_MILESTONES.md#phase-3-acceptance-checklist) |
-| 4 · Structural analysis | Implemented locally | Versioned JS, JSX, TS and TSX analysis of immutable snapshots. [Output contract](docs/PHASE_4_MILESTONES.md) |
-| 5 · Dependency graph | Planned | Persisted graph and bounded explorer API |
+| 4 · Structural analysis | Merged | PR #21 (`e2be06d`) passed hosted CI. Versioned JS, JSX, TS and TSX analysis of immutable snapshots. [Output contract](docs/PHASE_4_MILESTONES.md) |
+| 5 · Dependency graph | Implemented locally | NetworkX multigraph engine, resolver, PostgreSQL persistence, worker jobs and bounded explorer API (`20261202_0008`). [Graph contract](docs/PHASE_5_MILESTONES.md) |
 | 6 · Architecture explorer | Planned | Interactive graph navigation, filters, and source details |
 | 7 · Execution flows | Planned | Static call and route-to-handler relationships with evidence |
 | 8 · Grounded AI | Planned | Snapshot-scoped explanations with source citations |

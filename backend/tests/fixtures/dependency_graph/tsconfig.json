@@ -1,0 +1,10 @@
+{
+  // Static tsconfig aliases for Phase 5 deterministic fixture testing
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@app/*": ["src/*"],
+      "@utils": ["src/utils/index.ts"],
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # DevTrace Architecture
 
-**Status** · Phase 3 repository intake merged. Phase 4 structural analysis implemented locally.
+**Status** · Phase 4 structural analysis merged through PR #21 (`e2be06d`). Phase 5 dependency graph engine and explorer APIs implemented locally.
 
 **Last updated** · 2026-11-29
 
@@ -42,9 +42,7 @@ Frontend uses feature modules: `app`, `features` (auth/projects/analysis/explore
 server-filtered projection and owns only visual state. Axios is sufficient initially;
 introduce a query cache only when invalidation complexity proves it necessary.
 
-Backend modules are `api`, `core`, `models`, `repositories`, `services`, `analysis`, `ai`,
-and `workers`. Routes handle transport; services own use cases/authorization; analysis
-does not import HTTP code. Pydantic contracts and ORM models remain separate.
+Backend modules are `api`, `core`, `models`, `repositories`, `services`, `analysis`, `dependencies`, `source`, `acquisition`, and `workers` (`ai` planned). Routes handle transport; services own use cases/authorization; analysis and dependency graph construction do not import HTTP code. Pydantic contracts and ORM models remain separate.
 
 ## Analysis pipeline
 
@@ -52,7 +50,7 @@ does not import HTTP code. Pydantic contracts and ORM models remain separate.
 2. The worker claims a structural job, verifies the manifest and hashes each declared file through local storage.
 3. A supervised parser process reads bounded source bytes and emits syntax records with byte spans.
 4. The worker streams file results into a transaction, rechecks project access, then invokes the fenced job finalizer. Rollback discards partial output on failure, cancellation or lost ownership.
-5. Phase 5 can consume unresolved module specifiers and symbol identities from completed runs. [Structural output contract](docs/PHASE_4_MILESTONES.md)
+5. Phase 5 consumes structural entries, file inventories, stable symbol identities and verified passive snapshot configs from completed structural runs to build immutable `depgraph-1` dependency graphs asynchronously through durable `DEPENDENCY_GRAPH` worker jobs. [Dependency graph contract](docs/PHASE_5_MILESTONES.md)
 
 Completed analysis runs are immutable. Re-analysis creates a new run, making graph links,
 AI citations, debugging, and future comparisons reproducible.
@@ -66,18 +64,21 @@ never implied to be fully analyzed.
 
 ## Graph model
 
-For each run, build `G = (V, E)` as a `networkx.MultiDiGraph`. Nodes represent repository,
-directory, file, module, class, interface, function, method, export, endpoint, dependency,
-or unresolved entity. Edges are directional and carry a relationship kind, confidence,
-evidence span, and bounded metadata.
+For each completed structural run, a durable `DEPENDENCY_GRAPH` worker job constructs
+`G = (V, E)` as a `networkx.MultiDiGraph` (version `depgraph-1`). Nodes cover `file`,
+`module`, `symbol` (reusing Phase 4 64-char SHA-256 IDs), `external`, and `unresolved`
+(including ambiguous references). Directed edges represent static `import`, `export`,
+`re_export`, lexical `containment`, and coalesced module `dependency` relationships,
+carrying `confidence`, `resolution`, `is_type_only`, source line/column provenance, and
+evidence metadata. Static dependency edges stay explicitly separate from Phase 7 static
+execution flow inference.
 
-Initial relationships are `contains`, `defines`, `imports`, `exports`, `extends`,
-`implements`, `calls`, `references`, `uses_type`, `routes_to`, and `depends_on`. Adding a
-kind requires extractor, migration, API, and test changes. Persist normalized `graph_nodes`
-and `graph_edges` scoped to the run; JSONB is only sparse language-specific metadata.
-PostgreSQL supports bounded traversal. The API creates React Flow DTOs, so UI state is never
-the canonical graph. Node fingerprints are deterministic within a run; UUIDs are opaque
-public identifiers.
+The worker validates graph invariants (including containment acyclicity), computes
+fan-in/fan-out, connectivity, afferent/efferent coupling, instability, and circular
+dependency strongly connected components, then atomically seals immutable `dependency_graphs`,
+`graph_nodes`, and `graph_edges` rows in PostgreSQL under fenced ownership. Explorer
+routes return bounded React Flow projections (`limits`, `truncated`) and paginated queries
+over PostgreSQL rather than exposing raw storage or unbounded traversals. [Graph contract](docs/PHASE_5_MILESTONES.md)
 
 ## AI grounding
 

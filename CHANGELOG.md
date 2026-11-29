@@ -6,7 +6,8 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Added
 
-- Phase 4 adds snapshot-scoped JavaScript and TypeScript structural records, parser diagnostics, isolated parsing and project-scoped analysis runs. Revision `20261201_0007` extends the durable job queue. [Analyzer contract](docs/PHASE_4_MILESTONES.md)
+- Phase 5 adds the deterministic JS/TS dependency resolver (relative/extension/index probing, named/default/namespace/side-effect/`import = require`, aliases, re-exports, type-only vs value semantics, external packages, ambiguous and unresolved references, and passive JSONC `tsconfig.json`/`jsconfig.json` path aliases), NetworkX `MultiDiGraph` builder with coupling metrics and SCC circular dependency detection, durable `DEPENDENCY_GRAPH` worker processing with immutable PostgreSQL storage (`20261202_0008`), bounded explorer APIs and typed frontend contracts for Phase 6. [Dependency graph contract](docs/PHASE_5_MILESTONES.md)
+- Phase 4 adds snapshot-scoped JavaScript and TypeScript structural records, parser diagnostics, isolated parsing and project-scoped analysis runs (`structural-1`). Revision `20261201_0007` extends the durable job queue. [Analyzer contract](docs/PHASE_4_MILESTONES.md)
 
 - Browser repository intake: project-scoped repository list and CRUD, GitHub imports with an optional branch, tag or commit, ZIP upload with measured progress, bounded job polling, cancellation, retry, import history and snapshot metadata.
 - Durable PostgreSQL import jobs and an independent worker (`python -m app.workers`) with SKIP LOCKED claims, heartbeated leases, fencing, bounded retries with backoff, cancellation, crash recovery and idempotent submission. Revision `20261130_0006` adds `jobs` and `job_attempts`.

@@ -26,7 +26,7 @@ Exit: clean checkout starts locally; health/database migration integration tests
 frontend route/component tests pass. No authentication, repository processing, analysis,
 or AI is included.
 
-## Phase 2 — Identity and project access (current)
+## Phase 2 — Identity and project access (complete)
 
 Implement users, refresh sessions, projects/memberships; Argon2id/JWT/rotating-refresh
 authentication; resource-level roles; audit events; login/register/protected routes and
@@ -46,7 +46,7 @@ Delivery is gated by user verification after each milestone; see
 4. Frontend and exit verification: register/login, auth context, protected routes,
    dashboard/create project, logout, component tests and complete Phase 2 verification.
 
-## Phase 3 — Repository registration and durable jobs
+## Phase 3 — Repository registration and durable jobs (complete)
 
 Implement safe repository-source metadata/validation, analysis-run/job state, idempotent
 job creation, worker lease/recovery/cancellation, status UI, and static-content guardrails.
@@ -56,19 +56,19 @@ archive). Private repository credentials remain deferred.
 Exit: state transitions, idempotency, lease recovery, authorization, and unsafe URL/path
 rejection are tested; workers never execute repository code.
 
-## Phase 4 — First-language structural analysis
+## Phase 4 — First-language structural analysis (complete)
 
 The Tree-sitter adapter indexes JavaScript, JSX, TypeScript and TSX with manifest verification, bounded parsing, diagnostics and byte-level provenance. [Implementation and acceptance](docs/PHASE_4_MILESTONES.md)
 
 Exit: immutable completed runs store structural output; malformed, ignored, unsupported,
 and expected fixture extraction behavior is tested.
 
-## Phase 5 — Dependency graph and explorer API
+## Phase 5 — Dependency graph and explorer API (implemented locally)
 
 Add NetworkX multigraph construction, resolution, validation, metrics, graph persistence,
-and bounded graph/file/symbol/detail/summary APIs.
+durable worker execution (`DEPENDENCY_GRAPH`), and bounded graph/file/symbol/detail/summary APIs. [Graph contract and Phase 6 handoff](docs/PHASE_5_MILESTONES.md)
 
-Exit: expected fixture graph, direction/multiplicity/confidence, traversal caps, and
+Exit: expected fixture graph, direction/multiplicity/confidence, traversal caps, cycles, worker recovery/cancellation, immutability, and
 authorization are tested.
 
 ## Phase 6 — Interactive architecture explorer

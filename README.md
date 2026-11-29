@@ -11,6 +11,7 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## What works today
 
+- Members can build versioned dependency graphs (`depgraph-1`) asynchronously from completed structural analysis runs using durable worker jobs, then inspect graph summaries, coupling metrics, circular dependencies, bounded BFS neighborhoods, paginated nodes/edges/files/symbols, and relationship source evidence through the explorer API. [Phase 5 specification and Phase 6 handoff](docs/PHASE_5_MILESTONES.md)
 - Members can start structural analysis of a published snapshot through the API. Viewers can poll its status and see extraction counts and diagnostics. The worker indexes JavaScript, JSX, TypeScript and TSX. [Phase 4 contracts and smoke test](docs/PHASE_4_MILESTONES.md)
 
 - Repository intake in the browser. Owners and admins register public GitHub repositories or ZIP archives, import a branch, tag or commit, upload ZIPs with progress, and cancel or retry imports. All members see status, import history and immutable snapshot metadata. [Intake UI](docs/PHASE_3_MILESTONES.md#m5-repository-intake-ui)
@@ -26,14 +27,14 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## Planned features and roadmap
 
-Phase 3 merged through PR #19 with passing hosted CI. Phase 4 adds structural analysis of published snapshots. The dependency graph and explorer APIs are planned for Phase 5. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
+Phase 3 merged through PR #19 and Phase 4 merged through PR #21 (`e2be06d`) with passing hosted CI. Phase 5 adds durable JS/TS dependency resolution, NetworkX graph persistence and bounded explorer APIs (`20261202_0008`). The interactive React Flow explorer is planned for Phase 6. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
 
 ## Stack and architecture
 
 | Layer | Current implementation |
 | --- | --- |
 | Browser | React, TypeScript, React Router, Vite, Tailwind CSS, Axios |
-| API | Python, FastAPI, Pydantic Settings, Argon2id |
+| API & Worker | Python, FastAPI, Pydantic Settings, Argon2id, Tree-sitter, NetworkX |
 | Persistence | PostgreSQL, SQLAlchemy 2, psycopg 3, Alembic |
 | Verification | pytest, Vitest, React Testing Library, TypeScript compiler |
 
@@ -58,14 +59,14 @@ The design documents describe the intended worker, graph, and AI boundaries as w
 ```text
 .github/             Issue forms, pull request template, and CI
 backend/
-  app/               API routes, services, repositories, models, and settings
+  app/               API routes, services, repositories, models, analysis, dependencies, workers, and settings
   alembic/           Migration environment and versioned revisions
   tests/             Unit, API, PostgreSQL, and migration tests
   pyproject.toml     Python runtime and development dependencies
 frontend/
   src/               React app, dashboard, components, API client, and tests
   package-lock.json  npm dependency lockfile
-docs/                Phase 2–4 milestone guides and exit criteria
+docs/                Phase 2–5 milestone guides and exit criteria
 ```
 
 ## Local development on Windows
