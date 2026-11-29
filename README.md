@@ -11,6 +11,7 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## What works today
 
+- Project owners and admins can register, rename and delete GitHub or ZIP repository metadata through the API. All project members can browse registrations. Source acquisition starts in a later milestone. [Repository API](API_DESIGN.md#repository-registration) · [Phase 3 milestones](docs/PHASE_3_MILESTONES.md)
 - A browser workspace with registration, sign-in, a paginated project dashboard, project settings, membership controls and ownership transfer.
 - A FastAPI service with liveness (`/health`), PostgreSQL readiness (`/ready`), version metadata (`/api/v1`), request IDs, and structured errors.
 - Account registration at `POST /api/v1/auth/register`. It normalizes email addresses, enforces uniqueness in PostgreSQL, hashes passwords with Argon2id, and commits the account and audit event together. PostgreSQL also stores the per-client registration limit.
@@ -60,7 +61,7 @@ backend/
 frontend/
   src/               React app, dashboard, components, API client, and tests
   package-lock.json  npm dependency lockfile
-docs/                Phase 2 milestones, implementation guide, and exit criteria
+docs/                Phase 2 and Phase 3 milestone guides and exit criteria
 ```
 
 ## Local development on Windows
@@ -109,7 +110,7 @@ $env:JWT_SIGNING_SECRET = & $python -c "import secrets; print(secrets.token_urls
 & $python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload --no-proxy-headers
 ```
 
-Alembic creates the users, audit events, and rate-limit tables. The local startup command uses the peer address for rate limiting. In a second PowerShell window, open `http://localhost:8000/docs` or check the running API.
+Alembic creates the account, session, project, audit and repository tables. The local startup command uses the peer address for rate limiting. In a second PowerShell window, open `http://localhost:8000/docs` or check the running API.
 
 ```powershell
 Invoke-RestMethod http://localhost:8000/health

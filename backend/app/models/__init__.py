@@ -5,6 +5,8 @@ from app.models.auth_rate_limit import AuthRateLimit
 from app.models.base import Base
 from app.models.project import Project, Membership
 from app.models.refresh_session import RefreshSession, RefreshToken
+from app.models.repository import Repository, RepositorySnapshot
 from app.models.user import User
 
-__all__ = ["AuditEvent", "AuthRateLimit", "Base", "Membership", "Project", "RefreshSession", "RefreshToken", "User"]
+__all__ = ["AuditEvent", "AuthRateLimit", "Base", "Membership", "Project", "RefreshSession",
+           "RefreshToken", "Repository", "RepositorySnapshot", "User"]

@@ -6,6 +6,7 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Added
 
+- Project-scoped GitHub and ZIP repository registration, audited metadata management and a PostgreSQL schema for immutable snapshot metadata in revision `20261129_0005`.
 - Browser registration, sign-in, protected project dashboard, project settings and membership management. HTTPS session restoration serializes refresh across tabs, and logout clears the workspace across tabs.
 
 - Project and membership APIs with four project roles, atomic ownership transfer and audited authorization failures. Revision `20261128_0004` enforces one owner per project.

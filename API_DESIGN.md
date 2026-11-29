@@ -2,8 +2,8 @@
 
 **Base path:** `/api/v1`
 **Format:** HTTPS JSON, UTF-8
-**Status:** Health, readiness, version metadata, authentication, project and membership
-routes are implemented. Repository, analysis, graph and AI routes are planned.
+**Status:** Health, readiness, version metadata, authentication, projects, memberships
+and repository registration are implemented. Source import, analysis, graph and AI routes are planned.
 
 ## Conventions
 
@@ -39,8 +39,8 @@ routes are implemented. Repository, analysis, graph and AI routes are planned.
 | `PATCH` | `/projects/{project_id}/members/{user_id}` | Admin | Change permitted roles |
 | `POST` | `/projects/{project_id}/transfer-ownership` | Owner | Transfer to an existing active member |
 | `DELETE` | `/projects/{project_id}/members/{user_id}` | Admin | Remove member within role restrictions |
-| `GET`, `POST` | `/projects/{project_id}/repository-sources` | Viewer / Admin | List/register safe source metadata |
-| `PATCH` | `/projects/{project_id}/repository-sources/{source_id}` | Admin | Update safe source configuration |
+| `GET`, `POST` | `/projects/{project_id}/repositories` | Viewer / Admin | List/register repository metadata |
+| `GET`, `PATCH`, `DELETE` | `/projects/{project_id}/repositories/{repository_id}` | Viewer / Admin / Admin | Read, edit or delete a registration |
 | `GET`, `POST` | `/projects/{project_id}/analysis-runs` | Viewer / Member | List/create queued run (`202`) |
 | `GET` | `/projects/{project_id}/analysis-runs/{run_id}` | Viewer | Run status/counts |
 | `POST` | `/projects/{project_id}/analysis-runs/{run_id}/cancel` | Member | Request cancellation (`202`) |
@@ -151,11 +151,42 @@ return 422. Assigning OWNER through ordinary membership routes returns 403.
 
 A transfer changes both memberships in one transaction and records the former owner
 as actor and the recipient as target. Deletion permanently removes the project and
-its memberships in one transaction. Audit history survives. Future source, snapshot
-and job storage will need explicit retention and cleanup rules before those features
-ship. [Permission matrix](ARCHITECTURE.md#project-permissions)
+its memberships, repository registrations and snapshot metadata in one transaction.
+Audit history survives. Future stored content needs a cleanup policy. [Permission matrix](ARCHITECTURE.md#project-permissions)
 
-### Manual walkthrough
+## Repository registration
+
+Use the collection and item paths in the endpoint table with a bearer token.
+
+| Method | Input | Success |
+| --- | --- | --- |
+| POST collection | `{"name":"Tools","source_type":"GITHUB","source_url":"https://github.com/Octo/Tools.git","requested_ref":"main"}` or `{"name":"Archive","source_type":"ZIP_UPLOAD"}` | 201 record |
+| GET collection | Optional UUID cursor and limit 1–100, default 50 | 200 page ordered by ascending UUID |
+| GET item | Repository UUID | 200 record |
+| PATCH item | Name, description or both. A null description clears it. | 200 record |
+| DELETE item | Repository UUID | 204 empty |
+
+Records include `id`, `project_id`, `created_by`, name, nullable description,
+source type, nullable URL/ref, status and UTC creation/update timestamps.
+Name is trimmed, starts with an ASCII letter or digit, permits letters, digits,
+spaces, dots, underscores and hyphens, and is limited to 120 characters.
+Description is optional and limited to 2,000 characters.
+GitHub URLs require HTTPS and exactly github.com/owner/repository. A trailing
+slash and one .git suffix are optional. The canonical URL is lowercase.
+Credentials, ports, encoded paths, query strings and fragments are rejected.
+Refs accept up to 255 ASCII letters, digits, underscores, dots, slashes and
+hyphens. Start with a letter, digit or underscore. Empty components, dot-prefixed
+components, consecutive dots, .lock component suffixes and trailing dots are rejected.
+ZIP registrations take neither a URL nor a ref. Source identity is fixed at creation.
+
+Missing authentication returns 401. Insufficient project role returns 403.
+Invisible projects and unknown or mismatched items return 404. Case-insensitive
+name collisions within a project return 409 (`repository_exists`). Multiple names
+may reference the same upstream, including different refs. Invalid fields, IDs,
+cursors or client-assigned lifecycle states return 422. Errors follow the standard
+problem-details envelope. Snapshot writes have no public endpoint.
+
+## Manual project walkthrough
 
 1. Migrate the local API to head and start it with a signing key as described in the README.
    Use the local FastAPI `/docs` or an API client. Register two test users and save their
@@ -178,7 +209,7 @@ identity, display data, and applicable provenance/evidence.
 
 Analysis creation body contains `repository_source_id` and optional ref and requires an
 idempotency key. The response is the polling resource; clients back off after terminal
-state. Supported repository source types are not promised until implemented safely.
+state. Source acquisition and analysis execution are future milestones.
 
 Explorer routes require a completed run and otherwise return `409 analysis_not_complete`.
 `GET /graph` supports `center_node_id`, `depth` (initially 1–3), `direction`, relationship/

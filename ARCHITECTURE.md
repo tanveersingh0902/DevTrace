@@ -114,6 +114,8 @@ has service-layer resource membership enforcement.
 | Create a separate project or list own projects | Yes | Yes | Yes | Yes |
 | Read this project or list its members | Yes | Yes | Yes | Yes |
 | Update project name or description | Yes | Yes | No | No |
+| List repositories or read repository details | Yes | Yes | Yes | Yes |
+| Register, update or delete repository metadata | Yes | Yes | No | No |
 | Add, change or remove MEMBER/VIEWER | Yes | Yes | No | No |
 | Add, promote, demote or remove ADMIN | Yes | No | No | No |
 | Assign, demote or remove OWNER through membership routes | No | No | No | No |
@@ -121,6 +123,12 @@ has service-layer resource membership enforcement.
 | Delete project | Yes | No | No | No |
 
 Any authenticated active user can create a project, including users with zero memberships.
+Repository routes authenticate through the project service dependency. Each operation
+calls `Projects.require` before querying by project, and item lookups also match the
+repository UUID. Project locks serialize metadata writes with deletion and membership
+changes. Successful writes and their identifier-only audit events commit together.
+Registration performs local string validation. Future acquisition workers own
+network policy, content validation and snapshot publication.
 MEMBER is the intended minimum for future analysis operations. VIEWER has read-only
 access within the project.
 

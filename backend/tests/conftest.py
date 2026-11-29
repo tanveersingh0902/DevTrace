@@ -1,4 +1,6 @@
 import os
+from datetime import datetime, timedelta, timezone
+from secrets import token_urlsafe
 from pathlib import Path
 from uuid import uuid4
 
@@ -14,6 +16,8 @@ from app.api.deps import get_database
 from app.main import create_app
 from app.core.config import Settings
 from app.core.database import get_db
+from app.core.tokens import issue_access
+from app.models import RefreshSession, User
 
 
 class AvailableDatabase:
@@ -32,6 +36,44 @@ def client() -> TestClient:
     app.dependency_overrides[get_database] = AvailableDatabase
     with TestClient(app) as test_client:
         yield test_client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def workspace(pg_engine):
+    settings = Settings(_env_file=None, JWT_SIGNING_SECRET=token_urlsafe(48))
+    app = create_app(settings)
+
+    def sessions():
+        with Session(pg_engine, autoflush=False, expire_on_commit=False) as db:
+            yield db
+
+    app.dependency_overrides[get_db] = sessions
+    ids, headers = {}, {}
+    now = datetime.now(timezone.utc)
+    with Session(pg_engine) as db, db.begin():
+        for role in ("OWNER", "ADMIN", "MEMBER", "VIEWER", "outside"):
+            user = User(display_name=role, password_hash="unused", email=f"{role.lower()}@example.org")
+            db.add(user)
+            db.flush()
+            session = RefreshSession(user_id=user.id, expires_at=now + timedelta(days=1))
+            db.add(session)
+            db.flush()
+            ids[role] = str(user.id)
+            token = issue_access(settings, user.id, session.id, now, session.expires_at)
+            headers[role] = {"Authorization": "Bearer " + token}
+
+    with TestClient(app) as api:
+        created = api.post("/api/v1/projects", headers=headers["OWNER"], json={"name": " Example "})
+        assert created.status_code == 201
+        project = created.json()
+        assert project["name"] == "Example" and project["role"] == "OWNER"
+        url = "/api/v1/projects" + "/" + project["id"]
+        for role in ("ADMIN", "MEMBER", "VIEWER"):
+            response = api.post(url + "/members", headers=headers["OWNER"],
+                                json={"user_id": ids[role], "role": role})
+            assert response.status_code == 201
+        yield api, url, ids, headers
     app.dependency_overrides.clear()
 
 

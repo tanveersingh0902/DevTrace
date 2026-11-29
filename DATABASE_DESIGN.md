@@ -73,6 +73,27 @@ nullable, indexed project UUID as historical context, including after deletion o
 denied lookup. Downgrading this revision drops project data and the audit project column.
 Existing users, sessions, token history and other audit fields survive.
 
+## Phase 3 repository and snapshot schema
+
+Revision `20261129_0005` adds two tables. Repository UUIDs identify registrations
+within a project. A unique index on project ID and lowercase name handles duplicate
+writes at commit or flush. An index on (project ID, UUID) serves cursor pagination.
+The creator FK restricts user deletion. CHECK constraints enforce the REGISTERED
+state, source category, source/URL pairing and nonblank, trimmed names.
+
+Snapshot UUIDs identify completed metadata records. The repository FK and SHA-256
+content digest are unique together, allowing the same content in separate repositories.
+The optional source revision supports archives without a commit ID. Digests require
+64 lowercase hex characters, storage references are nonblank, and file/byte counts
+are nonnegative bigints. The future publisher must verify the bytes and provenance
+before insertion. A PostgreSQL trigger rejects updates, including direct SQL.
+Creation and modification times use timestamptz and API timestamps are returned in UTC.
+
+Deleting a registration hard-deletes its snapshot metadata. Project deletion cascades
+to both tables. Audit target and project IDs remain available after deletion.
+External byte retention and cleanup must be specified before storage ships.
+Downgrading to revision 0004 removes both new tables and the snapshot trigger function.
+
 ## Data rules
 
 - PostgreSQL is authoritative for product and analysis state.
@@ -91,7 +112,8 @@ Existing users, sessions, token history and other audit fields survive.
 | `refresh_tokens` | Unique refresh digest, family ID, creation and consumption time |
 | `projects` | UUID, required name (120 characters), optional description (2,000), timestamps |
 | `project_memberships` | Project/user foreign keys form the primary key, role check, timestamps |
-| `repository_sources` | Project ID, source type, canonical URL, default ref, active state; no plaintext credential |
+| `repository_sources` | Project and creator FKs, name, description, source category, canonical URL, requested ref, lifecycle status, timestamps |
+| `repository_snapshots` | Repository FK, optional source revision, SHA-256 digest, storage reference, file count, byte count and creation time |
 | `analysis_runs` | Project/source/requester IDs, status, commit SHA/content digest, analyzer version, counts, times, safe failure fields |
 | `analysis_jobs` | Unique run ID, state, attempts, lease owner/expiry, availability/start/finish/cancel/error fields |
 | `source_files` | Run ID, normalized path, language, digest, byte/line count, parse status/error; unique run+path |
@@ -110,6 +132,8 @@ erDiagram
   PROJECTS ||--o{ PROJECT_MEMBERSHIPS : has
   USERS ||--o{ PROJECT_MEMBERSHIPS : joins
   PROJECTS ||--o{ REPOSITORY_SOURCES : configures
+  USERS ||--o{ REPOSITORY_SOURCES : registers
+  REPOSITORY_SOURCES ||--o{ REPOSITORY_SNAPSHOTS : captures
   PROJECTS ||--o{ ANALYSIS_RUNS : has
   ANALYSIS_RUNS ||--|| ANALYSIS_JOBS : schedules
   ANALYSIS_RUNS ||--o{ SOURCE_FILES : inventories

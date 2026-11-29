@@ -7,7 +7,7 @@ The browser workspace supports registration, session restoration and role-aware 
 | 0 · Architecture | Complete | System boundaries, API design, data model, and phased delivery plan |
 | 1 · Foundation | Complete | React shell, FastAPI probes and metadata, PostgreSQL migrations, and test harnesses |
 | 2 · Identity and project access | Awaiting acceptance | M1–M3 merged. M4 implemented and verified locally. Manual review and hosted CI pending. |
-| 3 · Repository intake | Planned | Repository source registration, durable jobs, and worker recovery |
+| 3 · Repository intake | In progress | M1 metadata registration implemented. GitHub acquisition, ZIP intake, snapshots, durable jobs and browser integration follow. [Milestone gates](docs/PHASE_3_MILESTONES.md) |
 | 4 · Structural analysis | Planned | File and symbol extraction for a first supported language |
 | 5 · Dependency graph | Planned | Persisted graph and bounded explorer API |
 | 6 · Architecture explorer | Planned | Interactive graph navigation, filters, and source details |
