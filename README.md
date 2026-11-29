@@ -11,7 +11,8 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## What works today
 
-- Project owners and admins can register, rename and delete GitHub or ZIP repository metadata through the API. All project members can browse registrations. Source acquisition starts in a later milestone. [Repository API](API_DESIGN.md#repository-registration) · [Phase 3 milestones](docs/PHASE_3_MILESTONES.md)
+- Project owners and admins can register, rename and delete GitHub or ZIP repository metadata through the API. All project members can browse registrations. [Repository API](API_DESIGN.md#repository-registration)
+- An internal adapter resolves a public GitHub ref to a commit and streams a temporary ZIP. To try the small public fixture from the root after backend setup, run `.\backend\.venv\Scripts\python.exe -m app.acquisition.smoke`. [Acquisition limits and verification](docs/PHASE_3_MILESTONES.md#github-acquisition)
 - A browser workspace with registration, sign-in, a paginated project dashboard, project settings, membership controls and ownership transfer.
 - A FastAPI service with liveness (`/health`), PostgreSQL readiness (`/ready`), version metadata (`/api/v1`), request IDs, and structured errors.
 - Account registration at `POST /api/v1/auth/register`. It normalizes email addresses, enforces uniqueness in PostgreSQL, hashes passwords with Argon2id, and commits the account and audit event together. PostgreSQL also stores the per-client registration limit.
@@ -22,7 +23,7 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## Planned features and roadmap
 
-Phase 2 Milestones 1–3 are merged. Milestone 4 is implemented locally and awaits manual acceptance. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
+Phase 2 M4 merged through PR #12 and Phase 3 M1 through PR #14. Public GitHub acquisition is available for local operator verification. ZIP intake, durable snapshots and job scheduling follow in later milestones. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
 
 ## Stack and architecture
 

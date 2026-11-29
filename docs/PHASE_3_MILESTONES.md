@@ -28,6 +28,8 @@ hooks or build scripts. Private credentials are outside these contracts.
 
 ## Lifecycle
 
+M2 uses temporary artifacts. Its smoke command and adapter do not write to PostgreSQL.
+
 ```mermaid
 stateDiagram-v2
     [*] --> REGISTERED : register metadata
@@ -79,3 +81,85 @@ git diff --check
 The migration test supplies a random PostgreSQL schema to Alembic, upgrades to head,
 downgrades to 0004, upgrades again and runs the metadata drift check. Use that test
 for downgrade verification. [Schema and ER diagram](../DATABASE_DESIGN.md#phase-3-repository-and-snapshot-schema) · [Endpoint contract](../API_DESIGN.md#repository-registration) · [Permission matrix](../ARCHITECTURE.md#project-permissions)
+
+## GitHub acquisition
+
+`SourceProvider.acquire(source)` accepts a repository record or validated registration
+and returns an async context manager. The GitHub provider validates the M1 fields
+again, fetches repository metadata, resolves a revision and streams the archive.
+Its result contains the upstream repository ID and name, default branch, resolution
+kind, selected ref, commit SHA, temporary path, byte count and archive SHA-256.
+The artifact path is internal and valid only inside the context. The shared result
+allows a future ZIP provider to omit GitHub metadata and commit provenance.
+
+1. Require public visibility and the registered owner/name. Reject metadata redirects
+   and identity mismatches. Register a replacement after a rename or transfer.
+   GitHub may conceal a private repository with 404. M1 stores the name, so reuse of
+   that name by a different upstream repository cannot be detected on first acquisition.
+   [Repository metadata](https://docs.github.com/en/rest/repos/repos#get-a-repository)
+2. An omitted ref selects the exact default branch. A full 40-hex ref selects
+   a commit. Other explicit refs try the exact branch first and then the exact tag
+   on 404. An abbreviated hash can only match a named ref. Peel annotated tags up to
+   eight levels, rejecting cycles and non-commit targets. Verify the final SHA by
+   reading the Git commit object. This establishes revision identity, not authorship.
+   [References](https://docs.github.com/en/rest/git/refs#get-a-reference) · [Tags](https://docs.github.com/en/rest/git/tags#get-a-tag) · [Commits](https://docs.github.com/en/rest/git/commits#get-a-commit)
+3. Request the zipball for the verified SHA. Allow only the expected HTTPS codeload
+   archive path for that owner/name and SHA, with case-insensitive GitHub identity.
+   Changed redirect formats fail closed. Each hop gets fresh headers and a fresh
+   client. Environment proxy routing and automatic redirects are disabled.
+   [Archive endpoint](https://docs.github.com/en/rest/repos/contents#download-a-repository-archive-zip)
+4. Resolve IPv4 addresses for the allowlisted host, reject the entire answer set
+   if it includes a prohibited address, then dial one vetted numeric IP. Keep the
+   logical hostname for Host, TLS SNI and certificate verification. This requires
+   direct IPv4 egress, a working local resolver, trusted CAs and trusted outbound
+   routing. Deployments can additionally restrict egress at the network boundary.
+5. Require a successful full response, expected media type and identity encoding.
+   Enforce the actual streamed byte limit and compare Content-Length when supplied.
+   Check ZIP header and end-record framing even without a length. SHA-256 identifies
+   the received archive bytes. Validation of entries and the normalized content
+   digest belong to M3. Nothing is extracted or executed.
+
+### Configuration and ownership
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| GITHUB_API_TIMEOUT_SECONDS | 10 | Bound each metadata request, including DNS and body reads |
+| GITHUB_DOWNLOAD_TIMEOUT_SECONDS | 30 | Bound each archive request or redirect hop |
+| ACQUISITION_TIMEOUT_SECONDS | 90 | Bound the entire network acquisition across requests |
+| ACQUISITION_MAX_BYTES | 33554432 | Cap disk usage per archive at 32 MiB by default |
+| GITHUB_MAX_REDIRECTS | 1 | Allow GitHub's usual API-to-codeload handoff |
+| ACQUISITION_TEMP_DIR | OS temp / devtrace-acquisition | Absolute local application-owned directory |
+
+JSON responses have a separate 1 MiB cap. Use a private local filesystem and
+service-account permissions on the configured root. Each acquisition creates a
+unique child directory and exclusively creates its file. Close consumer handles
+before context exit on Windows. The context removes the directory on success,
+exception or cancellation. A process or host crash can leave a directory for
+operator cleanup. Aggregate disk quotas, crash recovery and durable handoff
+belong to deployment and future workers.
+
+### Errors and retries
+
+The adapter returns stable exception codes and a retryable flag. It makes no
+automatic retries. Future jobs should impose backoff and a retry budget.
+
+| Classification | Codes |
+| --- | --- |
+| Retryable | rate_limited, network_timeout, network_unavailable, upstream_unavailable, incomplete_download, temporary_storage_failure |
+| Requires changed input, configuration or investigation | invalid_source, invalid_source_ref, repository_not_found, repository_not_public, identity_changed, unresolved_revision, prohibited_destination, invalid_upstream_response, download_size_exceeded |
+
+### Operator verification
+
+From the repository root with backend dependencies installed, run the offline suite
+and optionally the live smoke command. The latter contacts only the public
+octocat/Hello-World fixture and prints repository, ref, SHA, bytes and digest.
+Success exits 0 after cleanup. A provider failure exits 1 with its safe code.
+CI uses mocked upstream responses and never invokes this command.
+
+```powershell
+$python = '.\backend\.venv\Scripts\python.exe'
+& $python -m pytest backend/tests/test_github_acquisition.py
+& $python -m app.acquisition.smoke
+```
+
+Use the PostgreSQL and frontend commands above for full verification.

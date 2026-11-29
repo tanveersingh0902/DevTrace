@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
+from tempfile import gettempdir
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -43,6 +45,20 @@ class Settings(BaseSettings):
     refresh_session_days: int = Field(default=7, ge=1, le=90)
     login_rate_limit: int = Field(default=10, ge=1, le=1000)
     login_rate_window_seconds: int = Field(default=900, ge=1, le=86400)
+
+    github_api_timeout_seconds: float = Field(default=10, gt=0, le=60)
+    github_download_timeout_seconds: float = Field(default=30, gt=0, le=120)
+    acquisition_timeout_seconds: float = Field(default=90, gt=0, le=600)
+    acquisition_max_bytes: int = Field(default=32 * 1024 * 1024, ge=1, le=512 * 1024 * 1024)
+    github_max_redirects: int = Field(default=1, ge=0, le=3)
+    acquisition_temp_dir: Path = Field(default_factory=lambda: Path(gettempdir()) / "devtrace-acquisition")
+
+    @field_validator("acquisition_temp_dir")
+    @classmethod
+    def absolute_temp_root(cls, value: Path) -> Path:
+        if not value.is_absolute() or ".." in value.parts or value == Path(value.anchor):
+            raise ValueError("Use an absolute application-owned temporary directory.")
+        return value
 
     @field_validator("cors_origins_raw")
     @classmethod

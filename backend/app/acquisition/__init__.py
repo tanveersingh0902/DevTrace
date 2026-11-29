@@ -1,0 +1,1 @@
+"""Internal, temporary source acquisition."""

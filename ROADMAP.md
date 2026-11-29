@@ -1,13 +1,13 @@
 # DevTrace roadmap
 
-The browser workspace supports registration, session restoration and role-aware project access. Phase 2 awaits manual acceptance.
+The browser workspace supports registration, session restoration and role-aware project access.
 
 | Phase | Status | Outcome |
 | --- | --- | --- |
 | 0 · Architecture | Complete | System boundaries, API design, data model, and phased delivery plan |
 | 1 · Foundation | Complete | React shell, FastAPI probes and metadata, PostgreSQL migrations, and test harnesses |
-| 2 · Identity and project access | Awaiting acceptance | M1–M3 merged. M4 implemented and verified locally. Manual review and hosted CI pending. |
-| 3 · Repository intake | In progress | M1 metadata registration implemented. GitHub acquisition, ZIP intake, snapshots, durable jobs and browser integration follow. [Milestone gates](docs/PHASE_3_MILESTONES.md) |
+| 2 · Identity and project access | Merged | M4 merged through PR #12 with passing hosted CI. |
+| 3 · Repository intake | In progress | Registration merged through PR #14. M2 implements internal public GitHub acquisition. ZIP intake, snapshots, durable jobs and browser integration follow. [Milestone gates](docs/PHASE_3_MILESTONES.md) |
 | 4 · Structural analysis | Planned | File and symbol extraction for a first supported language |
 | 5 · Dependency graph | Planned | Persisted graph and bounded explorer API |
 | 6 · Architecture explorer | Planned | Interactive graph navigation, filters, and source details |

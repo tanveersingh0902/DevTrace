@@ -1,5 +1,27 @@
 # Development Status
 
+## Phase 3 Milestone 2 · November 29, 2026
+
+The clean feature/github-integration baseline was merge 598cbb2. Phase 2 M4
+merged through PR #12 and Phase 3 M1 through PR #14, both with passing hosted
+CI according to the milestone brief. Local history confirms both merges. Manual
+acceptance of every browser scenario is a separate gate.
+
+The audit found M1 source validation, fixed source identity, project RBAC and audit
+logging, snapshot tables and a REGISTERED-only database constraint. HTTPX was
+installed as a test dependency and is now a runtime dependency. M2 has no schema,
+route or frontend changes. CI already discovers the new deterministic tests.
+
+| Local check | Observed result |
+| --- | --- |
+| Baseline | 113 backend tests and 18 frontend tests passed |
+| M2 backend suite | 175 passed with PostgreSQL enabled, including 62 new acquisition cases and 51 PostgreSQL cases. One existing Starlette TestClient deprecation warning. |
+| Frontend | 18 tests passed, TypeScript and production build passed |
+| Alembic | Disposable schema upgraded to 0005, no new upgrade operations detected |
+| Live smoke | octocat/Hello-World, master, commit 7fd1a60b01f91b314f59955a4e4d4e80d8edf11d, 387 bytes, archive SHA-256 1d00ca0c50603bfc454289be251e2f1d53437d3f2ac463ac3cf01a6a0db93ce2 |
+
+M2 hosted CI and manual acceptance await review. [Contract, limits and smoke command](docs/PHASE_3_MILESTONES.md#github-acquisition)
+
 ## Phase 3 Milestone 1 · November 29, 2026
 
 Repository registration is implemented on `feature/repository-management`. The
@@ -14,14 +36,13 @@ upgrade, downgrade to 0004, re-upgrade and check passed in a random schema in
 the disposable test database. The database-specific regressions also verified
 project membership and session access after the migration round trip.
 Pytest emitted one existing Starlette TestClient deprecation warning. The repository
-defines no dedicated lint or format command. Hosted CI and maintainer review are pending.
+defines no dedicated lint or format command. Hosted CI subsequently passed on PR #14.
 [Milestone gates and manual verification](docs/PHASE_3_MILESTONES.md)
 
 ## Phase 2 history
 
 Updated November 28, 2026. M2 merged in PR #3 and M3 in PR #10. Phase 2
-Milestone 4 is implemented on `feature/frontend-auth`. Manual acceptance and
-hosted CI are pending.
+Milestone 4 subsequently merged through PR #12 after hosted CI passed.
 
 ## Phase 2 Milestone 4 verification
 
@@ -223,7 +244,7 @@ $env:TEST_DATABASE_URL = 'postgresql+psycopg://devtrace_test@127.0.0.1:55432/dev
 1. **Milestone 1: registration foundation** - implemented, tests passed, awaiting user verification.
 2. **Milestone 2: authentication sessions** - merged in PR #3.
 3. **Milestone 3: project access** - merged in PR #10.
-4. **Milestone 4: browser flows and Phase 2 verification** - implemented and locally verified. Maintainer acceptance pending.
+4. **Milestone 4: browser flows and Phase 2 verification** - locally verified and merged through PR #12.
 
 Implementation decisions and each important file are explained in
 [docs/PHASE_2_MILESTONES.md](docs/PHASE_2_MILESTONES.md). Registration's duplicate response
