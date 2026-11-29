@@ -3,8 +3,9 @@
 **Base path:** `/api/v1`
 **Format:** HTTPS JSON, UTF-8
 **Status:** Health, readiness, version metadata, authentication, projects, memberships,
-repository registration, staged uploads, snapshots and durable import jobs are implemented.
-Project-scoped analysis submission, polling, listing and cancellation are implemented. Explorer, graph and AI routes are planned.
+repository registration, staged uploads, snapshots, durable import jobs, structural
+analysis, durable dependency graph generation (`DEPENDENCY_GRAPH`) and bounded explorer
+APIs are implemented. Grounded AI routes remain planned.
 
 ## Conventions
 
@@ -52,13 +53,23 @@ Project-scoped analysis submission, polling, listing and cancellation are implem
 | `GET`, `POST` | `/projects/{project_id}/analysis-runs` | Viewer / Member | List/create queued run (`202`) |
 | `GET` | `/projects/{project_id}/analysis-runs/{run_id}` | Viewer | Run status/counts |
 | `POST` | `/projects/{project_id}/analysis-runs/{run_id}/cancel` | Member | Request cancellation (`202`) |
-| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/summary` | Viewer | Architecture/diagnostic summary |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/summary` | Viewer | Structural and graph availability summary |
 | `GET` | `/projects/{project_id}/analysis-runs/{run_id}/files` | Viewer | Paginated file inventory |
-| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/files/{file_id}` | Viewer | File declarations/diagnostics |
-| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/symbols` | Viewer | Searchable symbols |
-| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/symbols/{symbol_id}` | Viewer | Symbol details/relationships |
-| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph` | Viewer | Bounded React Flow projection |
-| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph/nodes/{node_id}/neighbors` | Viewer | Paged inbound/outbound neighborhood |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/files/{path}` | Viewer | File declarations, imports, exports, diagnostics and graph edges |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/symbols` | Viewer | Searchable, paginated symbol inventory |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/symbols/{symbol_id}` | Viewer | Symbol details, lexical children and graph edges |
+| `POST` | `/projects/{project_id}/analysis-runs/{run_id}/graph` | Member | Submit or reuse durable `DEPENDENCY_GRAPH` job (`202` / `200`) |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph/status` | Viewer | Poll dependency graph job status and stage |
+| `POST` | `/projects/{project_id}/analysis-runs/{run_id}/graph/cancel` | Member | Cancel queued (`200`) or running (`202`) graph job |
+| `POST` | `/projects/{project_id}/analysis-runs/{run_id}/graph/retry` | Member | Retry failed or cancelled graph job (`202`) |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph` | Viewer | Bounded React Flow graph projection (`center_node_id`, `depth`, filters, `max_nodes`/`max_edges`) |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph/summary` | Viewer | Graph metrics, coupling summary and diagnostics |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph/nodes` | Viewer | Paginated, searchable graph nodes (`kind`, `path_prefix`) |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph/nodes/{node_id}/neighbors` | Viewer | Bounded deterministic BFS neighborhood |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph/edges` | Viewer | Paginated graph edges (`kind`, `resolution`, `confidence`, `is_type_only`) |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph/edges/{edge_id}` | Viewer | Relationship evidence and source/target node summaries |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph/circular-dependencies` | Viewer | Circular dependency SCCs and cycle edges |
+| `GET` | `/projects/{project_id}/analysis-runs/{run_id}/graph/search` | Viewer | Node search with total count and truncation indicator |
 | `POST`, `GET` | `/projects/{project_id}/analysis-runs/{run_id}/ai/conversations` | Viewer | Create/list snapshot-scoped threads |
 | `GET` | `/projects/{project_id}/ai/conversations/{conversation_id}` | Viewer | Read scoped conversation |
 | `POST` | `/projects/{project_id}/ai/conversations/{conversation_id}/messages` | Viewer | Ask grounded question |
@@ -217,12 +228,15 @@ identity, display data, and applicable provenance/evidence.
 
 Submit `{"snapshot_id":"<uuid>"}` or `{"repository_source_id":"<uuid>","ref":"main"}` with an `Idempotency-Key`. A repository selector picks the newest published matching snapshot. Optional ref matches a stored commit SHA or an explicitly requested ref from a successful GitHub import. When both IDs are supplied they must match. The first request returns 202 and matching replays return 200 with the same run. A changed request with the same key returns 422.
 
-The response includes the run and snapshot IDs, digest, source revision, analyzer version, configuration, timestamps, safe error code, counts and a diagnostic summary. Counts are null until publication. Poll until `completed`, `failed` or `cancelled`. List runs newest first with `cursor` and `limit` (default 20, maximum 100). Queued cancellation returns 200 and pending cancellation returns 202. The separate summary, file, symbol and graph routes below belong to future explorer work.
+The response includes the run and snapshot IDs, digest, source revision, analyzer version, configuration, timestamps, safe error code, counts and a diagnostic summary. Counts are null until publication. Poll until `completed`, `failed` or `cancelled`. List runs newest first with `cursor` and `limit` (default 20, maximum 100). Queued cancellation returns 200 and pending cancellation returns 202.
 
-Explorer routes require a completed run and otherwise return `409 analysis_not_complete`.
-`GET /graph` supports `center_node_id`, `depth` (initially 1–3), `direction`, relationship/
-node filters, and `max_nodes`/`max_edges`. Responses identify applied limits and
-`truncated`, so the UI never misrepresents a partial projection as the whole graph.
+### Dependency graph and explorer APIs (Phase 5)
+
+All explorer and graph routes verify project membership (`VIEWER` for reads, `MEMBER` for graph generation/cancel/retry; nonmembers receive `404 project_not_found`) and require a completed structural run (`409 analysis_not_complete` otherwise). Graph query routes require a published immutable graph (`404 graph_not_found` if never requested, `409 graph_not_complete` if queued, running, failed, or cancelled).
+
+- `POST /graph` queues a durable `DEPENDENCY_GRAPH` job (`202`), replays idempotently (`200`) with `Idempotency-Key`, returns an already completed graph (`200`), or rejects concurrent active submissions (`409 graph_in_progress`).
+- `GET /graph` returns a bounded React Flow projection supporting `center_node_id`, `depth` (`1..GRAPH_MAX_TRAVERSAL_DEPTH`, default `1`, `422 traversal_depth_exceeded` above cap), `direction` (`in`, `out`, `both`), `kind`, `edge_kind`, `exclude_type_only`, `max_nodes` (`1..500`, default `200`), and `max_edges` (`1..2000`, default `500`). Responses always include applied `limits` and `truncated`.
+- `GET /graph/nodes`, `GET /graph/edges`, `GET /files`, and `GET /symbols` enforce `limit` (`1..100`, default `50`) and deterministic keyset `cursor` pagination. `GET /files/{path}` rejects path traversal (`../`) and never exposes internal storage directories. `GET /graph/edges/{edge_id}` returns full resolution status, confidence (`high`, `medium`, `low`, `none`), source line/column spans and evidence text. [Full Phase 5 specification](docs/PHASE_5_MILESTONES.md)
 
 AI message creation accepts `content` and optional `selected_node_ids`; selected IDs must
 belong to the conversation run. The response contains assistant content plus navigable

@@ -83,4 +83,4 @@ To repeat the smoke test, set `TEST_DATABASE_URL` to a dedicated local PostgreSQ
 | Frontend | 29 tests passed, TypeScript project build and Vite production build passed. Vitest reported React test-update warnings |
 | Diff formatting | `git diff --check` passed |
 
-Phase 4 is local to the feature branch. Hosted Phase 4 CI awaits a PR. The browser explorer and its graph queries remain scheduled for later phases.
+Phase 4 merged through PR #21 (`e2be06d`) with passing hosted CI. Phase 5 adds durable dependency graph construction and explorer APIs; the interactive browser explorer remains scheduled for Phase 6.

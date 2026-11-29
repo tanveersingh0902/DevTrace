@@ -3,7 +3,7 @@
 **Database:** PostgreSQL 15+
 **Access/migrations:** SQLAlchemy 2.x and Alembic
 
-The schema at revision `20261201_0007` includes identity, projects, repository sources, published snapshots, durable jobs and versioned structural analysis.
+The schema at revision `20261202_0008` includes identity, projects, repository sources, published snapshots, durable jobs (import, structural analysis, dependency graph), versioned structural analysis and immutable dependency graphs.
 
 ## Milestone 1 schema
 
@@ -106,6 +106,15 @@ Downgrading to revision 0004 removes both new tables and the snapshot trigger fu
 
 A structural job pins `input_snapshot_id`. Its ID also identifies the `analysis_runs` row containing analyzer version, configuration, extraction counts and diagnostic summary. `analysis_files` keys file metadata by run and path. `structural_entries` stores typed module, symbol, import, export and diagnostic rows with a composite file foreign key, ordinal, spans and optional binding metadata. A unique run/symbol identity index supports scoped lookup. Database triggers seal published output and validate the structural job scope. Existing jobs and snapshots survive upgrade. Downgrade to 0006 refuses to discard structural jobs.
 
+## Dependency graph persistence at revision 20261202_0008
+
+Revision `20261202_0008` adds `jobs.source_run_id` (self-FK referencing structural `jobs.id ON DELETE CASCADE`), widens `jobs.kind` (`varchar(24)`) to allow `DEPENDENCY_GRAPH`, and enforces job/run invariants with the `protect_graph_input()` trigger and partial unique indexes `uq_jobs_active_graph_run` and `uq_jobs_succeeded_graph_run` (preventing concurrent runs and duplicate publication). All existing Phase 1–4 tables and rows survive upgrade.
+
+- `dependency_graphs`: Primary key `id` references `jobs(id) ON DELETE CASCADE`; `analysis_run_id` references `analysis_runs(id) ON DELETE CASCADE` with unique published index `uq_dependency_graph_published` (`WHERE metrics IS NOT NULL`). Stores version (`depgraph-1`), effective limits `configuration`, nonnegative node/edge/kind counts, `truncated` flag, `diagnostics`, and sealing `metrics`.
+- `graph_nodes`: Composite PK `(graph_id, stable_id)`, indexed by `(graph_id, kind)` and `(graph_id, path)`. Enforces controlled kinds (`file`, `module`, `symbol`, `external`, `unresolved`) and nonnegative `fan_in` / `fan_out`. Symbol nodes reuse Phase 4's exact 64-character `stable_id`.
+- `graph_edges`: Composite PK `(graph_id, stable_id)` with composite foreign keys `fk_gedge_source` and `fk_gedge_target` referencing `graph_nodes(graph_id, stable_id) ON DELETE CASCADE` so edges cannot span runs or point to missing nodes. Stores directed relationship kind (`import`, `export`, `re_export`, `containment`, `dependency`), `import_kind`, binding names, `specifier`, `resolution` (`resolved`, `external`, `unresolved`, `ambiguous`), `confidence` (`high`, `medium`, `low`, `none`), `is_type_only`, `evidence`, source spans (`source_line`, `source_column`, `end_line`, `end_column`), and sparse `metadata` (such as ambiguous candidate lists).
+- Immutability trigger `protect_graph_output()` forbids modifying or deleting `dependency_graphs`, `graph_nodes`, or `graph_edges` once `metrics IS NOT NULL`, while allowing cascading deletion when parent projects, repositories, jobs, or structural runs are deleted. Downgrading to `20261201_0007` drops the graph tables, triggers and `source_run_id` column while preserving Phase 4 structural analysis rows.
+
 ## Core tables and future graph design
 
 | Table | Purpose and essential fields |
@@ -120,11 +129,12 @@ A structural job pins `input_snapshot_id`. Its ID also identifies the `analysis_
 | `jobs` | Project, repository, requester and retry-of FKs, kind, status, stage, ref or upload, idempotency key and request hash, attempts, fence, lease, cancellation, safe error, result snapshot and revision, times |
 | `job_attempts` | Job FK, attempt number, fence, worker ID, outcome, safe error, start and finish times |
 | `analysis_runs` | Project/source/requester IDs, status, commit SHA/content digest, analyzer version, counts, times, safe failure fields |
-| `jobs` with kind `STRUCTURAL` | Run lifecycle, attempts, lease, cancellation and safe errors |
+| `jobs` with kinds `STRUCTURAL` / `DEPENDENCY_GRAPH` | Structural and dependency graph run lifecycle, attempts, lease, cancellation and safe errors |
 | `analysis_files` | Run and normalized path form the key. Rows record language, digest, byte size and parse status. |
 | `structural_entries` | File key and ordinal, category, kind, names, provenance, stable and parent IDs, unresolved import/export metadata |
-| `graph_nodes` | Run/symbol/file IDs, kind/label/qualified name/fingerprint, metadata |
-| `graph_edges` | Run/source/target node IDs, relationship, confidence, evidence span, metadata |
+| `dependency_graphs` | Job/run-scoped graph header, version, configuration, counts, truncation, diagnostics and metrics |
+| `graph_nodes` | Graph/stable IDs, kind (`file`, `module`, `symbol`, `external`, `unresolved`), path, label, degrees, metadata |
+| `graph_edges` | Graph/source/target node IDs, relationship kind, resolution, confidence, `is_type_only`, evidence span, metadata |
 | Diagnostic entries | `structural_entries.category = 'diagnostic'` records the safe code and span |
 | `ai_conversations` | Project/run/creator IDs, title, timestamps |
 | `ai_messages` | Conversation ID, role/content, citations, provider/model/usage/status/timestamps |
@@ -146,7 +156,9 @@ erDiagram
   JOBS ||--o| ANALYSIS_RUNS : executes
   ANALYSIS_RUNS ||--o{ ANALYSIS_FILES : inventories
   ANALYSIS_FILES ||--o{ STRUCTURAL_ENTRIES : contains
-  ANALYSIS_RUNS ||--o{ GRAPH_NODES : contains
+  ANALYSIS_RUNS ||--o{ DEPENDENCY_GRAPHS : derives
+  JOBS ||--o| DEPENDENCY_GRAPHS : executes
+  DEPENDENCY_GRAPHS ||--o{ GRAPH_NODES : contains
   GRAPH_NODES ||--o{ GRAPH_EDGES : participates
   ANALYSIS_RUNS }o--|| REPOSITORY_SNAPSHOTS : analyzes
   ANALYSIS_RUNS ||--o{ AI_CONVERSATIONS : grounds
@@ -166,15 +178,17 @@ leases can be reclaimed safely.
 
 ## Graph representation and integrity
 
-`symbols` is the extractor semantic inventory. `graph_nodes` is the unified explorer
-inventory; files/directories/dependencies can be nodes without being symbols. Edges form a
-run-scoped directed multigraph. A null target is allowed only for a marked unresolved
-reference. Resolved endpoints must be in the same run; enforce this in the persistence
-layer initially, adding composite foreign keys if later needed.
+`structural_entries` is the extractor semantic inventory. `graph_nodes` is the unified
+graph inventory (`file`, `module`, `symbol`, `external`, `unresolved`). Edges form a
+graph-scoped directed multigraph constrained by composite foreign keys `(graph_id, source_id)`
+and `(graph_id, target_id)` referencing `graph_nodes`. Unresolved and ambiguous imports
+never fabricate target file edges; they target an explicit `unresolved` node with `candidates`
+metadata and diagnostics.
 
-Each edge has controlled relation kind, confidence in `[0,1]`, optional evidence location,
-and bounded metadata. Fingerprints are deterministic and indexed within each run, helping
-cross-run matching but never acting as global identity.
+Each edge has a controlled relation kind (`import`, `export`, `re_export`, `containment`,
+`dependency`), discrete confidence (`high`, `medium`, `low`, `none`), provenance span
+(`source_line`, `source_column`, `end_line`, `end_column`), `evidence` explanation, and
+bounded metadata. Node and edge identifiers are deterministic SHA-256 hashes scoped to the graph.
 
 ## Indexes and constraints
 

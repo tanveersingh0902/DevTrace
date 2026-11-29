@@ -4,8 +4,10 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.models import Job, JobAttempt, RepositorySnapshot
-from app.models.job import ACTIVE, JobStatus
+from app.models.job import ACTIVE, JobKind, JobStatus
 from app.models.repository import RepositoryStatus
+
+IMPORT_KINDS = (JobKind.GITHUB_IMPORT, JobKind.ZIP_IMPORT)
 
 
 def job_page(db: Session, project_id: UUID, cursor: UUID | None, limit: int, *,
@@ -13,7 +15,7 @@ def job_page(db: Session, project_id: UUID, cursor: UUID | None, limit: int, *,
     """Newest first. The cursor is the last job ID of the previous page within the same project."""
     query = select(Job).where(Job.project_id == project_id)
     if repository_id is not None:
-        query = query.where(Job.repository_id == repository_id, Job.kind != "STRUCTURAL")
+        query = query.where(Job.repository_id == repository_id, Job.kind.in_(IMPORT_KINDS))
     if status is not None:
         query = query.where(Job.status == status)
     if cursor is not None:
@@ -35,7 +37,7 @@ def attempts(db: Session, job_id: UUID):
 
 
 def active_job(db: Session, repository_id: UUID) -> Job | None:
-    return db.scalar(select(Job).where(Job.repository_id == repository_id, Job.kind != "STRUCTURAL", Job.status.in_(ACTIVE)))
+    return db.scalar(select(Job).where(Job.repository_id == repository_id, Job.kind.in_(IMPORT_KINDS), Job.status.in_(ACTIVE)))
 
 
 def active_count(db: Session, project_id: UUID) -> int:
@@ -46,7 +48,7 @@ def active_count(db: Session, project_id: UUID) -> int:
 def settled_status(db: Session, repository_id: UUID, exclude: UUID) -> RepositoryStatus:
     """Lifecycle after a job ends without its own outcome: the latest decided import wins."""
     latest = db.scalar(select(Job.status).where(
-        Job.repository_id == repository_id, Job.id != exclude, Job.kind != "STRUCTURAL",
+        Job.repository_id == repository_id, Job.id != exclude, Job.kind.in_(IMPORT_KINDS),
         Job.status.in_((JobStatus.SUCCEEDED, JobStatus.FAILED)),
     ).order_by(Job.finished_at.desc()).limit(1))
     if latest == JobStatus.SUCCEEDED:

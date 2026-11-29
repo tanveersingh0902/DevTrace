@@ -80,6 +80,12 @@ class Settings(BaseSettings):
     upload_retention_hours: float = Field(default=24, gt=0, le=24 * 90)
     storage_grace_hours: float = Field(default=1, ge=0, le=24 * 30)
 
+    graph_max_nodes: int = Field(default=50000, ge=100, le=200000)
+    graph_max_edges: int = Field(default=200000, ge=100, le=1000000)
+    graph_max_traversal_depth: int = Field(default=10, ge=1, le=20)
+    graph_max_neighborhood_size: int = Field(default=500, ge=10, le=5000)
+    graph_max_scc_report: int = Field(default=100, ge=1, le=500)
+
     @model_validator(mode="after")
     def lease_timing(self):
         if self.job_heartbeat_seconds * 2 > self.job_lease_seconds:

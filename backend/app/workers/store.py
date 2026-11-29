@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
 from app.models import Job, JobAttempt, Repository, RepositorySnapshot
-from app.models.job import AttemptOutcome, JobStage, JobStatus
+from app.models.job import AttemptOutcome, JobKind, JobStage, JobStatus
 from app.models.repository import RepositoryStatus
 from app.repositories.audit_events import record_job_event
 from app.repositories.jobs import settled_status
@@ -28,6 +28,7 @@ class Claim:
     requested_by: UUID
     upload_id: UUID | None
     requested_ref: str | None
+    source_run_id: UUID | None = None
 
 
 class JobStore:
@@ -47,7 +48,7 @@ class JobStore:
         record_job_event(db, name, None, job.project_id, "worker:" + self.worker_id[:120], job.id)
 
     def set_repository(self, db: Session, job: Job, status: RepositoryStatus):
-        if job.kind != "STRUCTURAL":
+        if job.kind in (JobKind.GITHUB_IMPORT, JobKind.ZIP_IMPORT):
             db.execute(update(Repository).where(Repository.id == job.repository_id).values(status=status))
 
     def close_attempt(self, db: Session, job: Job, outcome: AttemptOutcome, code: str | None = None):
@@ -126,7 +127,7 @@ class JobStore:
             self.set_repository(db, job, RepositoryStatus.FETCHING)
             self.event(db, "job.started", job)
             return Claim(job.id, job.fence, job.attempt_count, job.kind, job.project_id, job.repository_id,
-                         job.requested_by, job.upload_id, job.requested_ref)
+                         job.requested_by, job.upload_id, job.requested_ref, job.source_run_id)
 
     def renew(self, claim: Claim, stage: str | None = None) -> bool | None:
         """Extend the lease. Returns whether cancellation was requested, or None if the lease is lost."""

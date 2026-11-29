@@ -1,8 +1,20 @@
 # Development Status
 
+## Phase 5 · Dependency graph engine and explorer API
+
+Implemented locally on `feature/dependency-graph` from Phase 4 PR #21 (`e2be06d`). Revision `20261202_0008` extends `jobs` (`DEPENDENCY_GRAPH` kind and `source_run_id`) and adds `dependency_graphs`, `graph_nodes`, and `graph_edges` with PostgreSQL immutability triggers, deterministic JS/TS resolution (`depgraph-1`), NetworkX `MultiDiGraph` construction with coupling metrics and SCC circular dependency detection, durable worker processing, bounded explorer APIs and typed frontend contracts prepared for Phase 6. [Specification and Phase 6 handoff](docs/PHASE_5_MILESTONES.md)
+
+| Local Windows check | Observed result |
+| --- | --- |
+| Full backend suite with PostgreSQL (`pytest tests/ -ra`) | **270 passed**, zero skipped (`21` new Phase 5 cases across resolution, graph engine and PostgreSQL/worker/API integration). Two pre-existing warnings (`StarletteDeprecationWarning`, duplicate ZIP fixture) |
+| Alembic CLI in isolated schema | `upgrade head` (`20261202_0008`), `check`, `downgrade 20261201_0007`, `upgrade head`, and `check` passed with zero schema drift |
+| Migration round trip preserving Phase 4 data | Downgrading `0008 -> 0007` and back to `head` preserved existing `analysis_runs` and `structural_entries` rows |
+| End-to-end snapshot → structural → dependency graph smoke | Standalone worker CLI (`python -m app.workers --drain`) converted the `dependency_graph` fixture (`13` files, `13` modules, `17` symbols, `3` externals, `2` unresolved/ambiguous, `48` nodes, `78` edges, `1` SCC cycle) into queryable, immutable explorer routes |
+| Frontend (`tsc -b`, `vitest --run`, `vite build`) | `tsc -b` passed (including Phase 6 explorer contracts in `contracts.ts`), **29 passed**, Vite production build passed |
+
 ## Phase 4 · Structural code analysis
 
-Implemented locally on `feature/structural-analysis` from `7e9c11d`. Revision `20261201_0007` adds structural job inputs, analysis runs, files and entries. Local verification passed 249 backend tests with PostgreSQL and 29 frontend tests, plus TypeScript, the production build, Alembic round trips and a standalone-worker smoke test. [Acceptance and Phase 5 handoff](docs/PHASE_4_MILESTONES.md)
+Merged through PR #21 (`e2be06d`) with passing hosted CI (from `7e9c11d`). Revision `20261201_0007` adds structural job inputs, analysis runs, files and entries. Verification passed 249 backend tests with PostgreSQL and 29 frontend tests, plus TypeScript, the production build, Alembic round trips and a standalone-worker smoke test. [Acceptance and Phase 5 handoff](docs/PHASE_4_MILESTONES.md)
 
 ## Phase 3 Milestones 4–5 · Phase 3 implementation complete
 

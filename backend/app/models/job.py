@@ -14,6 +14,7 @@ class JobKind(StrEnum):
     GITHUB_IMPORT = "GITHUB_IMPORT"
     ZIP_IMPORT = "ZIP_IMPORT"
     STRUCTURAL = "STRUCTURAL"
+    DEPENDENCY_GRAPH = "DEPENDENCY_GRAPH"
 
 
 class JobStatus(StrEnum):
@@ -50,13 +51,18 @@ class Job(Timestamps, Base):
 
     __tablename__ = "jobs"
     __table_args__ = (
-        CheckConstraint("kind IN ('GITHUB_IMPORT','ZIP_IMPORT','STRUCTURAL')", name="ck_job_kind"),
+        CheckConstraint("kind IN ('GITHUB_IMPORT','ZIP_IMPORT','STRUCTURAL','DEPENDENCY_GRAPH')", name="ck_job_kind"),
         CheckConstraint("status IN ('QUEUED','RUNNING','SUCCEEDED','FAILED','CANCELLED')", name="ck_job_status"),
         CheckConstraint("stage IN ('QUEUED','ACQUIRING','EXTRACTING','PUBLISHING','COMPLETE')", name="ck_job_stage"),
         CheckConstraint("(kind = 'ZIP_IMPORT' AND upload_id IS NOT NULL AND requested_ref IS NULL)"
                         " OR (kind = 'GITHUB_IMPORT' AND upload_id IS NULL)"
-                        " OR (kind = 'STRUCTURAL' AND upload_id IS NULL AND requested_ref IS NULL)", name="ck_job_source"),
-        CheckConstraint("(kind = 'STRUCTURAL') = (input_snapshot_id IS NOT NULL)", name="ck_job_input"),
+                        " OR (kind = 'STRUCTURAL' AND upload_id IS NULL AND requested_ref IS NULL)"
+                        " OR (kind = 'DEPENDENCY_GRAPH' AND upload_id IS NULL AND requested_ref IS NULL)",
+                        name="ck_job_source"),
+        CheckConstraint("(kind = 'STRUCTURAL' AND input_snapshot_id IS NOT NULL AND source_run_id IS NULL)"
+                        " OR (kind = 'DEPENDENCY_GRAPH' AND input_snapshot_id IS NOT NULL AND source_run_id IS NOT NULL)"
+                        " OR (kind IN ('GITHUB_IMPORT','ZIP_IMPORT') AND input_snapshot_id IS NULL AND source_run_id IS NULL)",
+                        name="ck_job_input"),
         CheckConstraint("max_attempts BETWEEN 1 AND 10 AND attempt_count BETWEEN 0 AND max_attempts AND fence >= 0",
                         name="ck_job_attempts"),
         CheckConstraint("(status = 'RUNNING' AND lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL)"
@@ -69,7 +75,11 @@ class Job(Timestamps, Base):
         CheckConstraint("error_code IS NULL OR error_code ~ '^[a-z_]{1,64}$'", name="ck_job_error"),
         CheckConstraint("resolved_revision IS NULL OR resolved_revision ~ '^[0-9a-f]{40}$'", name="ck_job_revision"),
         Index("uq_jobs_active_repository", "repository_id", unique=True,
-              postgresql_where=text("status IN ('QUEUED','RUNNING') AND kind <> 'STRUCTURAL'")),
+              postgresql_where=text("status IN ('QUEUED','RUNNING') AND kind NOT IN ('STRUCTURAL','DEPENDENCY_GRAPH')")),
+        Index("uq_jobs_active_graph_run", "source_run_id", unique=True,
+              postgresql_where=text("status IN ('QUEUED','RUNNING') AND kind = 'DEPENDENCY_GRAPH'")),
+        Index("uq_jobs_succeeded_graph_run", "source_run_id", unique=True,
+              postgresql_where=text("status = 'SUCCEEDED' AND kind = 'DEPENDENCY_GRAPH'")),
         Index("uq_jobs_idempotency", "requested_by", "idempotency_key", unique=True,
               postgresql_where=text("idempotency_key IS NOT NULL")),
         Index("ix_jobs_claimable", "available_at", "created_at", postgresql_where=text("status = 'QUEUED'")),
@@ -83,10 +93,11 @@ class Job(Timestamps, Base):
     repository_id: Mapped[UUID] = mapped_column(ForeignKey("repository_sources.id", ondelete="CASCADE"))
     requested_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     retry_of_id: Mapped[UUID | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
-    kind: Mapped[str] = mapped_column(String(16))
+    kind: Mapped[str] = mapped_column(String(24))
     status: Mapped[str] = mapped_column(String(16), server_default="QUEUED")
     stage: Mapped[str] = mapped_column(String(16), server_default="QUEUED")
     input_snapshot_id: Mapped[UUID | None] = mapped_column(ForeignKey("repository_snapshots.id", ondelete="CASCADE"))
+    source_run_id: Mapped[UUID | None] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
     requested_ref: Mapped[str | None] = mapped_column(String(255))
     upload_id: Mapped[UUID | None] = mapped_column()
     idempotency_key: Mapped[str | None] = mapped_column(String(128))
