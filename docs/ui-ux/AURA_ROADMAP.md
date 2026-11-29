@@ -1,5 +1,6 @@
 # Project AURA: UI/UX Transformation Roadmap
 
+**Status:** AURA 0 and AURA 1 complete (2026-11-30) · **Branch:** `feature/aura-ui-ux` · **Evidence:** [UI_AUDIT.md](UI_AUDIT.md), [`baseline/`](baseline/)
 **Status:** AURA 0 complete (2026-11-30) · **Branch:** `feature/aura-ui-ux` · **Evidence:** [UI_AUDIT.md](UI_AUDIT.md), [`baseline/`](baseline/)
 
 AURA turns DevTrace's working but unstyled frontend into a premium, consistent, accessible product without changing what the product does. The design language is **Obsidian Aurora**: graphite surfaces, violet as the brand accent, cyan for live highlights, Geist for UI and JetBrains Mono for code.
