@@ -209,7 +209,9 @@ identity, display data, and applicable provenance/evidence.
 
 Analysis creation body contains `repository_source_id` and optional ref and requires an
 idempotency key. The response is the polling resource; clients back off after terminal
-state. Source acquisition and analysis execution are future milestones.
+state. M2 provides an internal GitHub acquisition adapter. Registering a repository
+still returns REGISTERED and performs no network I/O. Analysis execution and
+public acquisition/job endpoints belong to later milestones.
 
 Explorer routes require a completed run and otherwise return `409 analysis_not_complete`.
 `GET /graph` supports `center_node_id`, `depth` (initially 1–3), `direction`, relationship/

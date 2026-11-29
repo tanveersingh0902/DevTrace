@@ -127,8 +127,13 @@ Repository routes authenticate through the project service dependency. Each oper
 calls `Projects.require` before querying by project, and item lookups also match the
 repository UUID. Project locks serialize metadata writes with deletion and membership
 changes. Successful writes and their identifier-only audit events commit together.
-Registration performs local string validation. Future acquisition workers own
-network policy, content validation and snapshot publication.
+Registration performs local string validation. A separate internal source provider
+revalidates the registration, resolves public metadata and a commit, then lends a
+temporary artifact to its caller within an async context. The adapter owns network
+policy, streaming limits and cleanup. A future job must authorize and scope the
+repository lookup before acquisition and release the database transaction before
+network I/O. M3 owns content validation and publication, and M4 owns durable
+state changes, retries and audit correlation. [Acquisition contract](docs/PHASE_3_MILESTONES.md#github-acquisition)
 MEMBER is the intended minimum for future analysis operations. VIEWER has read-only
 access within the project.
 
