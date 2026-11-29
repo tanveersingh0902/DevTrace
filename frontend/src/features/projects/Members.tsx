@@ -1,7 +1,7 @@
 import { useCallback, useState, type FormEvent } from "react";
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
-import { Input } from "../../components/Input";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { ErrorState, LoadingState } from "../../components/PageState";
 import { errorMessage } from "../../lib/errors";
 import type { Project, Role } from "../../lib/contracts";

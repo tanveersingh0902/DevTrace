@@ -1,8 +1,9 @@
 import { CircleCheck, CircleDot, Circle } from "lucide-react";
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import type { JobDetail } from "../../lib/contracts";
 import { shortId, stageLabel, stages, when } from "./labels";
+import { STAGE_CLASS } from "@/lib/state-classes";
 
 /** Shows the worker-reported stage. No percentage is shown because the backend reports none. */
 export function JobMonitor({ job, error, exhausted, resume, cancel, busy }: {
@@ -16,7 +17,7 @@ export function JobMonitor({ job, error, exhausted, resume, cancel, busy }: {
     <ol className="stage-list" aria-label="Import progress">{stages.slice(0, -1).map((stage, index) => {
       const state = job.status === "QUEUED" ? (index === 0 ? "current" : "pending")
         : index < current ? "done" : index === current ? "current" : "pending";
-      return <li key={stage} className={"stage stage-" + state} aria-current={state === "current" ? "step" : undefined}>
+      return <li key={stage} className={STAGE_CLASS[state]} aria-current={state === "current" ? "step" : undefined}>
         {state === "done" ? <CircleCheck size={16} aria-hidden/> : state === "current" ? <CircleDot size={16} aria-hidden/>
           : <Circle size={16} aria-hidden/>}{stageLabel[stage]}</li>;
     })}</ol>

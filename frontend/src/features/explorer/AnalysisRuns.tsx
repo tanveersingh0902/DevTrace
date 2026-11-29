@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Network } from "lucide-react";
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, LoadingState } from "../../components/PageState";
 import type { Project, Repository } from "../../lib/contracts";
 import { errorMessage } from "../../lib/errors";
@@ -10,6 +10,7 @@ import { useResource } from "../projects/useResource";
 import { repositories } from "../repositories/api";
 import { analysis } from "./api";
 import { canAnalyze, explorerPath, jobFailure, runStatus, safeText, shortId, when } from "./labels";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 /** Repository-scoped structural analysis runs, with submission for members and explorer links for everyone. */
 export function AnalysisRuns({ project, repository, revision }: { project: Project; repository: Repository; revision: number }) {
@@ -58,11 +59,11 @@ export function AnalysisRuns({ project, repository, revision }: { project: Proje
         : "A project member can analyze a snapshot. Runs appear here for every role."}/> :
       <ul aria-label="Analysis runs">{runs.data.items.map(run => <li key={run.id} className="history-row">
         <div className="min-w-0">
-          <p><span className={"status status-" + (run.status === "completed" ? "succeeded" : run.status)}>{runStatus[run.status]}</span>
-            <span className="ml-2 font-mono text-xs text-slate-400">{shortId(run.id)}</span></p>
+          <p><StatusBadge status={run.status}>{runStatus[run.status]}</StatusBadge>
+            <span className="ml-2 font-mono text-xs text-fg-subtle">{shortId(run.id)}</span></p>
           <p className="muted text-sm">Snapshot {shortId(run.snapshot_id)} · {safeText(run.analyzer_version, 40)} · submitted {when(run.created_at)}
             {run.counts && " · " + (run.counts.files ?? 0) + " files"}</p>
-          {run.status === "failed" && <p className="text-sm text-rose-300">{jobFailure(run.error_code)}</p>}
+          {run.status === "failed" && <p className="text-sm text-danger">{jobFailure(run.error_code)}</p>}
         </div>
         <Link className="text-link text-sm" to={explorerPath(p, repository.id, run.id)}
           aria-label={"Open explorer for run " + shortId(run.id)}>{run.status === "completed" ? "Open explorer" : "View status"}</Link>

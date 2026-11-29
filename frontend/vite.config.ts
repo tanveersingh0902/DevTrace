@@ -23,6 +23,7 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     plugins: [react()],
+    resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     server: {
       host: "localhost",
       port: 5173,

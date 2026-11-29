@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Button } from "../../components/Button";
-import { Input } from "../../components/Input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { Repository, RepositoryCreate, SourceType } from "../../lib/contracts";
 import { errorMessage } from "../../lib/errors";
 

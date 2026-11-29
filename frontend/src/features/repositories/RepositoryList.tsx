@@ -1,14 +1,15 @@
 import { useCallback, useState } from "react";
 import { Archive, ChevronRight, Github, Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, LoadingState } from "../../components/PageState";
 import type { Project } from "../../lib/contracts";
 import { useResource } from "../projects/useResource";
 import { repositories } from "./api";
 import { canManage, repositoryStatus } from "./labels";
 import { RepositoryForm } from "./RepositoryForm";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 export function RepositoryList({ project }: { project: Project }) {
   const [creating, setCreating] = useState(false);
@@ -36,7 +37,7 @@ export function RepositoryList({ project }: { project: Project }) {
           {repo.source_type === "GITHUB" ? <Github size={20} aria-hidden/> : <Archive size={20} aria-hidden/>}
           <div className="min-w-0 flex-1"><h3>{repo.name}</h3>
             <p className="muted truncate text-sm">{repo.source_url ?? "ZIP archive upload"}</p></div>
-          <span className={"status status-" + repo.status.toLowerCase()}>{repositoryStatus[repo.status]}</span>
+          <StatusBadge status={repo.status}>{repositoryStatus[repo.status]}</StatusBadge>
           <ChevronRight size={16} aria-hidden/></Link></li>)}</ul>}
     <div className="actions">{cursors.length > 1 &&
       <Button variant="secondary" onClick={() => setCursors(c => c.slice(0, -1))}>Previous repositories</Button>}

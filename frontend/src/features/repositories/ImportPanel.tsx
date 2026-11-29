@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Upload } from "lucide-react";
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
-import { Input } from "../../components/Input";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import type { JobDetail, Repository, UploadReceipt } from "../../lib/contracts";
 import { errorMessage } from "../../lib/errors";
 import { jobs, repositories } from "./api";

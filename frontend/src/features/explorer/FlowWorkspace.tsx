@@ -2,12 +2,13 @@ import { useMemo, useRef, useState } from "react";
 import { Background, Controls, MarkerType, Position, ReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useSearchParams } from "react-router-dom";
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "../../components/PageState";
 import { apiClient } from "../../lib/api-client";
 import type { Project } from "../../lib/contracts";
 import { errorMessage } from "../../lib/errors";
+import { useTheme } from "../../lib/theme";
 import { canAnalyze, isActiveStatus } from "./labels";
 import { layoutGraph } from "./layout";
 import { usePolling } from "./usePolling";
@@ -27,6 +28,7 @@ interface FlowLimits { max_nodes: number; max_edges: number; max_neighborhood_si
 interface Status { configuration?: FlowLimits; status: string; stage?: string; error_code?: string }
 
 function FlowCanvas({ base, limits }: { base: string; limits?: FlowLimits }) {
+  const { resolved: colorMode } = useTheme();
   const [params, setParams] = useSearchParams();
   const center = params.get("center") || undefined;
   const direction = params.get("direction") === "in" ? "in" : "out";
@@ -57,10 +59,10 @@ function FlowCanvas({ base, limits }: { base: string; limits?: FlowLimits }) {
     return {
       nodes: data.nodes.map(n => ({ id: n.id, position: positions.get(n.id)!, sourcePosition: Position.Right, targetPosition: Position.Left, data: {
         label: <>{n.entry && <strong className="graph-node-badge">Entry</strong>} {n.label}{n.cycle && <small> · recursive</small>}</> },
-        style: { width: 220, background: "#172237", color: "#f1f5f9", borderColor: n.cycle ? "#fb7185" : "#64748b" } })),
-      edges: resolved.map(e => ({ id: e.id, source: e.source, target: e.target, label: e.kind, labelStyle: { fill: "#e2e8f0" }, labelBgStyle: { fill: "#172237" },
+        style: { width: 220, background: "rgb(var(--dt-bg-surface-1))", color: "rgb(var(--dt-fg))", borderColor: n.cycle ? "rgb(var(--dt-graph-cycle))" : "rgb(var(--dt-border-strong))" } })),
+      edges: resolved.map(e => ({ id: e.id, source: e.source, target: e.target, label: e.kind, labelStyle: { fill: "rgb(var(--dt-fg))" }, labelBgStyle: { fill: "rgb(var(--dt-bg-surface-2))" },
         markerEnd: { type: MarkerType.ArrowClosed }, style: {
-          stroke: e.kind === "route" ? "#c4b5fd" : cycles.get(e.source) && cycles.get(e.source) === cycles.get(e.target) ? "#fb7185" : "#22d3ee",
+          stroke: e.kind === "route" ? "rgb(var(--dt-graph-route))" : cycles.get(e.source) && cycles.get(e.source) === cycles.get(e.target) ? "rgb(var(--dt-graph-cycle))" : "rgb(var(--dt-graph-file))",
           strokeWidth: 2, strokeDasharray: e.kind === "route" ? "6 3" : undefined
         } }))
     };
@@ -87,7 +89,7 @@ function FlowCanvas({ base, limits }: { base: string; limits?: FlowLimits }) {
         <p>{data.nodes.length} of {data.summary.nodes} nodes · {data.edges.length} of {data.summary.relationships} relationships · {data.summary.recursive_components} recursive component{data.summary.recursive_components === 1 ? "" : "s"}</p>
         {data.truncated && <p role="status">Truncated view. Applied limits are {data.limits.max_nodes} nodes, {data.limits.max_edges} relationships and depth {data.limits.depth}.</p>}
         {data.nodes.length > 0 && <div style={{ height: 480 }} aria-label="Inferred execution flow">
-          <ReactFlow key={JSON.stringify(query)} {...drawing} colorMode="dark" fitView nodesDraggable={false} nodesConnectable={false}
+          <ReactFlow key={JSON.stringify(query)} {...drawing} colorMode={colorMode} fitView nodesDraggable={false} nodesConnectable={false}
             onNodeClick={(_, n) => update({ center: n.id })} onEdgeClick={(_, e) => update({ relationship: e.id })}>
             <Background/><Controls showInteractive={false} position="bottom-left"/></ReactFlow></div>}
         <label>Inspect relationship <select value={selected || ""} onChange={e => update({ relationship: e.target.value })}>

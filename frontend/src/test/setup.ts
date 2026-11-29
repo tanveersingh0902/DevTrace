@@ -28,3 +28,20 @@ Object.defineProperties(HTMLElement.prototype, {
   offsetWidth: { configurable: true, get() { return Number.parseFloat(this.style.width) || 230; } }
 });
 (SVGElement.prototype as unknown as { getBBox: () => DOMRect }).getBBox = () => ({ x: 0, y: 0, width: 0, height: 0 }) as DOMRect;
+
+// AURA 2: jsdom lacks matchMedia (theme store, reduced motion) and the pointer-capture/scroll APIs Radix overlays call.
+if (typeof window.matchMedia !== "function") {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: false, media: query, onchange: null,
+      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false
+    })
+  });
+}
+const elementProto = Element.prototype as unknown as Record<string, unknown>;
+elementProto.hasPointerCapture ??= () => false;
+elementProto.releasePointerCapture ??= () => {};
+elementProto.setPointerCapture ??= () => {};
+elementProto.scrollIntoView ??= () => {};

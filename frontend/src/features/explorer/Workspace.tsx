@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Info, LoaderCircle, TriangleAlert } from "lucide-react";
-import { Button } from "../../components/Button";
+import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, LoadingState } from "../../components/PageState";
 import type {
   GraphCycle, GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, GraphProjection, GraphTraversalDirection
@@ -235,7 +235,7 @@ export function Workspace({ projectId, runId }: { projectId: string; runId: stri
           {" · "}{merged.nodes.length} nodes · {merged.edges.length} relationships</span>
         {query.center && <Button variant="ghost" onClick={() => navigate({ ...query, center: undefined, kinds: DEFAULT_NODE_KINDS }, { node: selectedNode })}>
           Back to overview</Button>}
-        {projection.loading && view && <span className="inline-flex items-center gap-1 text-cyan-300">
+        {projection.loading && view && <span className="inline-flex items-center gap-1 text-highlight-fg">
           <LoaderCircle size={14} className="animate-spin" aria-hidden/>Updating…</span>}
       </div>
       {view?.truncated && <p className="notice-warn" role="note"><TriangleAlert size={15} aria-hidden/>

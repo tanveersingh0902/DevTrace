@@ -7,6 +7,7 @@ import "@xyflow/react/dist/style.css";
 import { Maximize2, Minimize2, Rows3, Columns3, ScanSearch } from "lucide-react";
 import type { GraphEdge, GraphNode, GraphNodeKind } from "../../lib/contracts";
 import { cn } from "../../lib/cn";
+import { useTheme } from "../../lib/theme";
 import {
   edgeTypes, kindColor, nodeTypes, type FlowEdge, type FlowNode
 } from "./GraphElements";
@@ -29,6 +30,7 @@ type Props = {
 const legendNodes: GraphNodeKind[] = ["file", "module", "symbol", "external", "unresolved"];
 
 function Canvas({ nodes, edges, selectedNode, selectedEdge, center, cycle, onSelectNode, onSelectEdge }: Props) {
+  const { resolved: colorMode } = useTheme();
   const flow = useReactFlow();
   const frame = useRef<HTMLDivElement>(null);
   const [direction, setDirection] = useState<LayoutDirection>("LR");
@@ -72,7 +74,7 @@ function Canvas({ nodes, edges, selectedNode, selectedEdge, center, cycle, onSel
       id: edge.id, source: edge.source, target: edge.target, type: "relationship", selected: edge.id === selectedEdge,
       ariaLabel: edgeKindLabel[edge.kind] + " from " + labels.get(edge.source) + " to " + labels.get(edge.target),
       markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16,
-        color: inCycle ? "#f43f5e" : edge.resolution === "ambiguous" || edge.resolution === "unresolved" ? "#fb7185" : "#94a3b8" },
+        color: inCycle ? "rgb(var(--dt-graph-cycle))" : edge.resolution === "ambiguous" || edge.resolution === "unresolved" ? "rgb(var(--dt-graph-unresolved))" : "rgb(var(--dt-graph-edge))" },
       zIndex: inCycle || neighborhood.edges.has(edge.id) ? 1 : 0,
       data: { edge, ...placement, cycle: inCycle, highlighted: neighborhood.edges.has(edge.id),
         dimmed: focusing && !neighborhood.edges.has(edge.id) }
@@ -126,13 +128,13 @@ function Canvas({ nodes, edges, selectedNode, selectedEdge, center, cycle, onSel
     onKeyDown={event => { if (event.key === "Escape" && fullscreen && !document.fullscreenElement) setFullscreen(false); }}>
     <ReactFlow<FlowNode, FlowEdge> nodes={flowNodes} edges={flowEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onPaneClick={() => onSelectNode(undefined)}
-      colorMode="dark" minZoom={0.05} maxZoom={2.5} fitView nodesConnectable={false} elementsSelectable
+      colorMode={colorMode} minZoom={0.05} maxZoom={2.5} fitView nodesConnectable={false} elementsSelectable
       deleteKeyCode={null} selectionKeyCode={null} multiSelectionKeyCode={null} proOptions={{ hideAttribution: true }}
       onlyRenderVisibleElements={nodes.length > 150} aria-label="Dependency graph canvas">
-      <Background gap={24} color="#1e293b"/>
+      <Background gap={24} color="rgb(var(--dt-graph-dot))"/>
       <Controls showInteractive={false} position="bottom-left"/>
       <MiniMap pannable zoomable ariaLabel="Graph minimap" position="bottom-right"
-        nodeColor={node => kindColor[(node.data as FlowNode["data"]).node.kind]} maskColor="rgb(2 6 23 / 0.7)"/>
+        nodeColor={node => kindColor[(node.data as FlowNode["data"]).node.kind]} maskColor="rgb(var(--dt-bg-canvas) / 0.7)"/>
       <Panel position="top-right" className="graph-toolbar">
         <button type="button" className="graph-tool" onClick={() => void flow.fitView({ padding: 0.15, duration: 200 })}
           aria-label="Fit graph to view" title="Fit view"><ScanSearch size={16}/></button>

@@ -6,6 +6,7 @@ import { Box, CircleHelp, FileCode2, Package, Shapes } from "lucide-react";
 import type { GraphEdge, GraphNode, GraphNodeKind } from "../../lib/contracts";
 import { cn } from "../../lib/cn";
 import { edgeKindLabel, nodeKindLabel, safeText } from "./labels";
+import { NODE_KIND_CLASS } from "@/lib/state-classes";
 
 export type FlowNodeData = { node: GraphNode; highlighted: boolean; dimmed: boolean; center: boolean; cycle: boolean;
   vertical: boolean };
@@ -19,7 +20,7 @@ const icons: Record<GraphNodeKind, typeof FileCode2> = {
 };
 
 export const kindColor: Record<GraphNodeKind, string> = {
-  file: "#22d3ee", module: "#818cf8", symbol: "#34d399", external: "#fbbf24", unresolved: "#fb7185"
+  file: "rgb(var(--dt-graph-file))", module: "rgb(var(--dt-graph-module))", symbol: "rgb(var(--dt-graph-symbol))", external: "rgb(var(--dt-graph-external))", unresolved: "rgb(var(--dt-graph-unresolved))"
 };
 
 function nodeBadge(node: GraphNode): string | null {
@@ -38,7 +39,7 @@ export const GraphNodeCard = memo(function GraphNodeCard({ data, selected }: Nod
   const { node } = data;
   const Icon = icons[node.kind];
   const badge = nodeBadge(node);
-  return <div className={cn("graph-node", "graph-node-" + node.kind, selected && "graph-node-selected",
+  return <div className={cn("graph-node", NODE_KIND_CLASS[node.kind], selected && "graph-node-selected",
     data.highlighted && "graph-node-highlighted", data.dimmed && "graph-node-dimmed", data.cycle && "graph-node-cycle",
     data.center && "graph-node-center")} title={safeText(node.path, 1000)}>
     <Handle type="target" position={data.vertical ? Position.Top : Position.Left} isConnectable={false}/>
@@ -57,7 +58,7 @@ export const GraphNodeCard = memo(function GraphNodeCard({ data, selected }: Nod
 });
 
 const edgeColor: Record<string, string> = {
-  import: "#22d3ee", re_export: "#a78bfa", export: "#34d399", dependency: "#fbbf24", containment: "#64748b"
+  import: "rgb(var(--dt-graph-file))", re_export: "rgb(var(--dt-graph-module))", export: "rgb(var(--dt-graph-symbol))", dependency: "rgb(var(--dt-graph-external))", containment: "rgb(var(--dt-graph-edge))"
 };
 const confidenceWidth: Record<string, number> = { high: 2, medium: 1.6, low: 1.2, none: 1 };
 
@@ -65,7 +66,7 @@ const confidenceWidth: Record<string, number> = { high: 2, medium: 1.6, low: 1.2
 export function edgeStyle(edge: GraphEdge, highlighted: boolean, dimmed: boolean, cycle: boolean) {
   const uncertain = edge.resolution === "ambiguous" || edge.resolution === "unresolved";
   return {
-    stroke: cycle ? "#f43f5e" : uncertain ? "#fb7185" : edgeColor[edge.kind] ?? "#94a3b8",
+    stroke: cycle ? "rgb(var(--dt-graph-cycle))" : uncertain ? "rgb(var(--dt-graph-unresolved))" : edgeColor[edge.kind] ?? "rgb(var(--dt-graph-edge))",
     strokeWidth: (confidenceWidth[edge.confidence] ?? 1) + (highlighted || cycle ? 1.2 : 0),
     strokeDasharray: edge.is_type_only ? "2 4" : uncertain ? "7 4" : undefined,
     opacity: dimmed ? 0.18 : edge.confidence === "low" || edge.confidence === "none" ? 0.7 : 0.95
