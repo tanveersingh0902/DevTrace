@@ -11,6 +11,7 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## What works today
 
+- Open a completed run, switch to **Execution flow**, and generate the flow as a member. Follow a route to its handler, inspect incoming or outgoing calls, and review the source evidence for unresolved calls. Viewers can explore published results. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
 - An interactive architecture explorer in the browser. From a repository page, members analyze a snapshot, generate its dependency graph and follow both jobs live; everyone in the project can then pan, zoom and search a React Flow canvas of files, modules, symbols, packages and unresolved references, filter by node and relationship kind or hide type-only imports, explore bounded incoming/outgoing neighborhoods, inspect source lines and evidence for any relationship, and highlight circular dependencies. Every view is a shareable deep link and states when it is bounded by server limits. [Phase 6 explorer](docs/PHASE_6_MILESTONES.md)
 - Members can build versioned dependency graphs (`depgraph-1`) asynchronously from completed structural analysis runs using durable worker jobs, then inspect graph summaries, coupling metrics, circular dependencies, bounded BFS neighborhoods, paginated nodes/edges/files/symbols, and relationship source evidence through the explorer API. [Phase 5 specification and Phase 6 handoff](docs/PHASE_5_MILESTONES.md)
 - Members can start structural analysis of a published snapshot through the API. Viewers can poll its status and see extraction counts and diagnostics. The worker indexes JavaScript, JSX, TypeScript and TSX. [Phase 4 contracts and smoke test](docs/PHASE_4_MILESTONES.md)
@@ -28,7 +29,7 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## Planned features and roadmap
 
-Phase 4 merged through PR #21 (`e2be06d`) and Phase 5 through PR #23 (`a0791f0`), both with passing hosted CI. Phase 6 adds the interactive React Flow architecture explorer on top of the Phase 5 APIs; it is implemented locally and awaiting review. Static execution-flow visualization is planned for Phase 7. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
+Phase 4 merged through PR #21 (`e2be06d`) and Phase 5 through PR #23 (`a0791f0`), both with passing hosted CI. Phase 6 merged in PR #25 at `9968c94` with successful hosted CI (272 backend tests and 55 frontend tests). Phase 7 adds static execution-flow exploration. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md) [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
 
 ## Stack and architecture
 
@@ -158,14 +159,15 @@ Keep its private key on the workstation. [mkcert documentation](https://github.c
 New-Item -ItemType Directory -Force .local/tls | Out-Null
 mkcert -install
 mkcert -cert-file .local/tls/localhost.pem -key-file .local/tls/localhost-key.pem localhost
-$env:DEVTRACE_TLS_CERT = (Resolve-Path .local/tls/localhost.pem).Path
-$env:DEVTRACE_TLS_KEY = (Resolve-Path .local/tls/localhost-key.pem).Path
 Set-Location frontend
 npm.cmd ci
 npm.cmd run dev
 ```
 
-For subsequent starts, set the two TLS paths and run the dev server. Visit
+Vite uses `.local/tls/localhost.pem` and `localhost-key.pem` automatically. Set
+`DEVTRACE_TLS_CERT` and `DEVTRACE_TLS_KEY` only to use certificates stored elsewhere.
+Vite prints the origin it serves at startup, and `CORS_ORIGINS` in the root `.env` must
+list exactly that origin. For subsequent starts, run the dev server. Visit
 `https://localhost:5173/register`. The account menu shows the signed-in user's UUID
 for direct membership assignment. [Manual browser checklist](docs/PHASE_2_MILESTONES.md#manual-browser-acceptance)
 
@@ -195,21 +197,23 @@ Get-Service postgresql* | Start-Service
 # 2. API
 $python = '.\backend\.venv\Scripts\python.exe'
 & $python -m alembic -c backend/alembic.ini upgrade head
-$env:CORS_ORIGINS = 'https://localhost:5173'
+Remove-Item Env:CORS_ORIGINS -ErrorAction SilentlyContinue   # use CORS_ORIGINS from the root .env
 $env:JWT_SIGNING_SECRET = & $python -c "import secrets; print(secrets.token_urlsafe(48))"
 & $python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --no-proxy-headers
 
 # 3. Worker
 & '.\backend\.venv\Scripts\python.exe' -m app.workers
 
-# 4. Frontend (HTTPS, using the mkcert files created above)
-$env:DEVTRACE_TLS_CERT = (Resolve-Path .local/tls/localhost.pem).Path
-$env:DEVTRACE_TLS_KEY = (Resolve-Path .local/tls/localhost-key.pem).Path
+# 4. Frontend (serves HTTPS automatically when the mkcert files exist in .local/tls)
 Set-Location frontend
 npm.cmd run dev
 ```
 
-If sign-in reports that the API does not trust this page's address, the API's `CORS_ORIGINS` and the address Vite serves differ. Start Vite with both `DEVTRACE_TLS_*` variables so it serves `https://localhost:5173`, and check that the mkcert certificate has not expired.
+If sign-in reports that the API does not trust this page's address, the origin Vite printed
+(`DevTrace frontend origin: …`) is missing from the API's trusted origins (`trusted browser origins: …`
+in the API log). Keep `CORS_ORIGINS` in the root `.env` only. A value set in the shell overrides `.env`;
+clear it with `Remove-Item Env:CORS_ORIGINS` before starting the API. When Vite serves `http://` because
+`.local/tls` has no certificate, create one with mkcert (above).
 
 Open `https://localhost:5173`, then select a project and its **Repositories** tab. After an import, choose a snapshot under **Structural analysis and architecture explorer**, select **Analyze snapshot**, then **Generate graph** to open the explorer.
 

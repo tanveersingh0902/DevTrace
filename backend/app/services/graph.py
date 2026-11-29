@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 from app.core.errors import ApplicationError
 from app.dependencies.graph import GraphLimits, _node_id
 from app.dependencies.processor import GRAPH_VERSION, graph_configuration
-from app.models import Job
+from app.flows.engine import VERSION as FLOW_VERSION
+from app.models import ExecutionFlow, Job
 from app.models.analysis import AnalysisFile, AnalysisRun, StructuralEntry
 from app.models.graph import DependencyGraph, GraphEdge, GraphNode
 from app.models.job import ACTIVE, JobKind, JobStatus
@@ -170,6 +171,7 @@ def submit_graph_job(
     key: str | None = None,
     *,
     previous: Job | None = None,
+    flow: bool = False,
 ) -> tuple[Job, bool]:
     """Queue a durable DEPENDENCY_GRAPH job scoped to a completed structural run."""
     structural_job = require_completed_run(
@@ -177,12 +179,18 @@ def submit_graph_job(
     )
     db = service.db
 
+    job_kind = JobKind.EXECUTION_FLOW if flow else JobKind.DEPENDENCY_GRAPH
+    result_model = ExecutionFlow if flow else DependencyGraph
+    version = FLOW_VERSION if flow else GRAPH_VERSION
+    result_name = "flow" if flow else "graph"
+    conflict_message = ("Execution flow generation is already queued or running." if flow else
+                        "Dependency graph generation is already queued or running.")
     digest = fingerprint(
-        kind=JobKind.DEPENDENCY_GRAPH,
+        kind=job_kind,
         project=project_id,
         run=run_id,
         snapshot=structural_job.input_snapshot_id,
-        version=GRAPH_VERSION,
+        version=version,
         previous=previous.id if previous else None,
     )
     if key is not None:
@@ -197,7 +205,7 @@ def submit_graph_job(
             .where(
                 Job.source_run_id == run_id,
                 Job.project_id == project_id,
-                Job.kind == JobKind.DEPENDENCY_GRAPH,
+                Job.kind == job_kind,
                 Job.status == JobStatus.SUCCEEDED,
             )
             .limit(1)
@@ -209,19 +217,19 @@ def submit_graph_job(
         select(Job).where(
             Job.source_run_id == run_id,
             Job.project_id == project_id,
-            Job.kind == JobKind.DEPENDENCY_GRAPH,
+            Job.kind == job_kind,
             Job.status.in_(ACTIVE),
         )
     )
     if active is not None:
-        raise ApplicationError(409, "graph_in_progress", "Dependency graph generation is already queued or running.")
+        raise ApplicationError(409, f"{result_name}_in_progress", conflict_message)
 
     if active_count(db, project_id) >= service.settings.job_max_active_per_project:
         raise ApplicationError(429, "job_limit", "Too many active jobs in this project.")
 
     job = Job(
         id=uuid4(),
-        kind=JobKind.DEPENDENCY_GRAPH,
+        kind=job_kind,
         project_id=project_id,
         requested_by=service.projects.actor_id,
         repository_id=structural_job.repository_id,
@@ -240,16 +248,16 @@ def submit_graph_job(
         cname = constraint(exc)
         if cname == "uq_jobs_idempotency" and key is not None and (replay := service.replay(key, digest)):
             return replay, False
-        if cname == "uq_jobs_active_graph_run":
+        if cname == f"uq_jobs_active_{result_name}_run":
             raise ApplicationError(
-                409, "graph_in_progress", "Dependency graph generation is already queued or running."
+                409, f"{result_name}_in_progress", conflict_message
             ) from None
-        if cname == "uq_jobs_succeeded_graph_run":
+        if cname == f"uq_jobs_succeeded_{result_name}_run":
             done = db.scalar(
                 select(Job).where(
                     Job.source_run_id == run_id,
                     Job.project_id == project_id,
-                    Job.kind == JobKind.DEPENDENCY_GRAPH,
+                    Job.kind == job_kind,
                     Job.status == JobStatus.SUCCEEDED,
                 )
             )
@@ -257,12 +265,12 @@ def submit_graph_job(
                 return done, False
         raise
 
-    prior = db.get(DependencyGraph, previous.id) if previous else None
+    prior = db.get(result_model, previous.id) if previous else None
     db.add(
-        DependencyGraph(
+        result_model(
             id=job.id,
             analysis_run_id=run_id,
-            version=prior.version if prior else GRAPH_VERSION,
+            version=prior.version if prior else version,
             configuration=prior.configuration if prior else graph_configuration(service.settings),
         )
     )

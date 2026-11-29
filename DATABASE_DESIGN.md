@@ -3,7 +3,7 @@
 **Database:** PostgreSQL 15+
 **Access/migrations:** SQLAlchemy 2.x and Alembic
 
-The schema at revision `20261202_0008` includes identity, projects, repository sources, published snapshots, durable jobs (import, structural analysis, dependency graph), versioned structural analysis and immutable dependency graphs.
+The schema at revision `20261203_0009` includes identity, projects, repository sources, published snapshots, durable jobs (import, structural analysis, dependency graph), versioned structural analysis and immutable dependency graphs and execution flows.
 
 ## Milestone 1 schema
 
@@ -105,6 +105,10 @@ Downgrading to revision 0004 removes both new tables and the snapshot trigger fu
 ## Structural persistence at revision 20261201_0007
 
 A structural job pins `input_snapshot_id`. Its ID also identifies the `analysis_runs` row containing analyzer version, configuration, extraction counts and diagnostic summary. `analysis_files` keys file metadata by run and path. `structural_entries` stores typed module, symbol, import, export and diagnostic rows with a composite file foreign key, ordinal, spans and optional binding metadata. A unique run/symbol identity index supports scoped lookup. Database triggers seal published output and validate the structural job scope. Existing jobs and snapshots survive upgrade. Downgrade to 0006 refuses to discard structural jobs.
+
+## Execution flow persistence at revision `20261203_0009`
+
+`execution_flows.id` references the durable job. The header stores the completed structural run, version, effective limits and sealing summary. `flow_nodes` stores stable node IDs and entry flags. `flow_edges` references source and nullable target nodes through composite foreign keys scoped to the flow. Directional indexes support traversal. JSONB detail stores source spans, labels and inference evidence. Job constraints check project, repository, run and snapshot alignment. Partial unique indexes admit one active and one successful flow per source run. PostgreSQL triggers seal headers and child rows and permit parent cascades. Downgrade to 0008 requires a schema without flow jobs. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
 
 ## Dependency graph persistence at revision 20261202_0008
 

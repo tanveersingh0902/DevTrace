@@ -1,8 +1,22 @@
 # Development Status
 
+## Phase 7 · Static execution flows
+
+Implemented locally on `feature/execution-flow` from `a420f2c`. Not yet committed, pushed or reviewed, and hosted CI has not run. Revision `20261203_0009` adds independent flow jobs and immutable call-site results. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
+
+| Local Windows check | Observed result |
+| --- | --- |
+| Full backend suite with PostgreSQL (`pytest tests -ra`) | **277 passed**, zero skipped (272 baseline + 5 flow cases). The two existing warnings remain |
+| Alembic CLI in a disposable `_test` database | `upgrade head` (0001 → `20261203_0009`), `check`, `downgrade 20261202_0008`, `upgrade head`, `check`: zero drift |
+| Frontend (`tsc -b`, `vitest --run`, `vite build`) | `tsc -b` passed. **59 passed** on three consecutive runs. Production build passed (explorer chunk 293 kB, 94 kB gzip) |
+| Browser acceptance (headless Chrome over CDP, production bundle over HTTPS, real sessions, PostgreSQL, durable worker) | Passed: ZIP import → structural run → dependency graph → execution flow. Viewer sees no generation control. Member's first flow attempt fails deliberately (`snapshot_integrity`) and retry succeeds. Route navigation, route evidence, two recursive nodes highlighted, unresolved-call inspector without a target. 4 screenshots in `docs/screenshots/phase7` |
+| `git diff --check` | Passed |
+
+The baseline explorer tests failed on this machine on cold runs: the first test loads the lazy React Flow chunk, which took 1.6 s against Testing Library's 1 s default, and under CPU load some tests exceeded Vitest's 5 s limit. The same failure reproduces at `a420f2c`. The shared test setup now allows 3 s for async queries and 15 s per test. Browser acceptance also showed that the flow canvas rendered light-mode zoom controls on the dark page. It now uses the Phase 6 canvas settings.
+
 ## Phase 6 · Interactive architecture explorer
 
-Implemented locally on `feature/architecture-explorer` from Phase 5 merge `a0791f0` (PR #23). Not yet committed, pushed or reviewed; hosted CI has not run for this work. [Explorer contract, acceptance and Phase 7 handoff](docs/PHASE_6_MILESTONES.md)
+Phase 6 merged in PR #25 at `9968c94` with successful hosted CI (272 backend tests and 55 frontend tests). [Explorer contract, acceptance and Phase 7 handoff](docs/PHASE_6_MILESTONES.md)
 
 | Local Windows check | Observed result |
 | --- | --- |

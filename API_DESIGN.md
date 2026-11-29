@@ -4,7 +4,7 @@
 **Format:** HTTPS JSON, UTF-8
 **Status:** Health, readiness, version metadata, authentication, projects, memberships,
 repository registration, staged uploads, snapshots, durable import jobs, structural
-analysis, durable dependency graph generation (`DEPENDENCY_GRAPH`) and bounded explorer
+analysis, dependency and execution-flow generation, and bounded explorer
 APIs are implemented. Grounded AI routes remain planned.
 
 ## Conventions
@@ -229,6 +229,21 @@ identity, display data, and applicable provenance/evidence.
 Submit `{"snapshot_id":"<uuid>"}` or `{"repository_source_id":"<uuid>","ref":"main"}` with an `Idempotency-Key`. A repository selector picks the newest published matching snapshot. Optional ref matches a stored commit SHA or an explicitly requested ref from a successful GitHub import. When both IDs are supplied they must match. The first request returns 202 and matching replays return 200 with the same run. A changed request with the same key returns 422.
 
 The response includes the run and snapshot IDs, digest, source revision, analyzer version, configuration, timestamps, safe error code, counts and a diagnostic summary. Counts are null until publication. Poll until `completed`, `failed` or `cancelled`. List runs newest first with `cursor` and `limit` (default 20, maximum 100). Queued cancellation returns 200 and pending cancellation returns 202.
+
+### Static execution flows (Phase 7)
+
+All routes below are relative to `/api/v1/projects/{project_id}/analysis-runs/{run_id}/flow`. Reads require VIEWER. Generation, cancellation and retry require MEMBER. A concealed project returns 404 and incomplete structural analysis returns 409.
+
+| Method | Suffix | Result |
+| --- | --- | --- |
+| POST | (root), `/retry`, `/cancel` | Durable lifecycle. Submit/retry accept Idempotency-Key and return 202 for a new job. A replay returns 200. |
+| GET | `/status`, `/summary` | Lifecycle including `not_started`, or published counts and version |
+| GET | (root), `/traversal` | Projection with optional `center_node_id`, `direction=in/out/both`, `depth`, `kind`, `resolution`, `max_nodes` and `max_edges`. Includes applied limits, truncation and one BFS witness per reached node. |
+| GET | `/routes`, `/entry-points` | Stable-ID cursor pages with limit 1–100, next cursor and truncation |
+| GET | `/nodes/{id}/callers`, `/nodes/{id}/callees` | One-hop incoming or outgoing call sites |
+| GET | `/relationships/{id}` | Call or handler expression, endpoints, evidence, resolution, confidence and source span |
+
+A published flow is required for all data queries. Unknown targets serialize as JSON null. Source offsets and points are zero-based. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
 
 ### Dependency graph and explorer APIs (Phase 5)
 

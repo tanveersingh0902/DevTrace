@@ -9,36 +9,35 @@ from app.analysis.engine import extract
 from app.workers.errors import WorkerError
 
 
-def serve(pipe):
+def serve(pipe, extractor=extract):
     with pipe:
+        pipe.send((None, None))  # Signal that interpreter and grammar imports have finished.
         while True:
             try:
                 args = pipe.recv()
             except EOFError:
                 return
             try:
-                pipe.send((None, extract(*args)))
+                pipe.send((None, extractor(*args)))
             except WorkerError as exc:
                 pipe.send((exc.code, None))
 
 
 @contextmanager
-def parser_process(limits, checkpoint):
+def parser_process(limits, checkpoint, extractor=extract):
     context = multiprocessing.get_context("spawn")
     pipe, child = context.Pipe()
-    process = context.Process(target=serve, args=(child,), daemon=True)
+    process = context.Process(target=serve, args=(child, extractor), daemon=True)
     process.start()
     child.close()
     try:
         monitor = psutil.Process(process.pid)
 
-        def parse(*args):
-            pipe.send(args)
-            deadline = time.monotonic() + limits["parse_seconds"]
+        def receive(deadline, timeout_code):
             while True:
                 checkpoint()
                 if time.monotonic() >= deadline:
-                    raise WorkerError("analysis_parse_timeout")
+                    raise WorkerError(timeout_code)
                 if not process.is_alive():
                     raise WorkerError("parser_unavailable", retryable=True)
                 if monitor.memory_info().rss > limits["memory_mb"] * 1024**2:
@@ -48,6 +47,20 @@ def parser_process(limits, checkpoint):
                     if code:
                         raise WorkerError(code)
                     return result
+
+        ready = False
+
+        def parse(*args):
+            nonlocal ready
+            if not ready:
+                # Windows spawns a fresh interpreter. Supervise startup separately from
+                # parsing so its cost is not charged to the first source file.
+                receive(time.monotonic() + 30, "parser_unavailable")
+                ready = True
+            deadline = time.monotonic() + limits["parse_seconds"]
+            pipe.send(args)
+            return receive(deadline, "analysis_parse_timeout")
+
         yield parse
     finally:
         pipe.close()

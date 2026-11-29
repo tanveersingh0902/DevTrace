@@ -71,14 +71,16 @@ durable worker execution (`DEPENDENCY_GRAPH`), and bounded graph/file/symbol/det
 Exit: expected fixture graph, direction/multiplicity/confidence, traversal caps, cycles, worker recovery/cancellation, immutability, and
 authorization are tested.
 
-## Phase 6 — Interactive architecture explorer (implemented locally)
+## Phase 6 — Interactive architecture explorer (merged, PR #25)
 
 Implement run navigation/status, React Flow graph, filters/search, detail panel,
 source-location display, and loading/empty/error states. [Explorer contract, acceptance and Phase 7 handoff](docs/PHASE_6_MILESTONES.md)
 
 Exit: Vitest covers primary exploration flows and browser graph limits remain enforced.
 
-## Phase 7 — Static execution flows
+## Phase 7 — Static execution flows (implemented locally)
+
+[Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
 
 Add supported static call relationships, entry points, and routing-to-handler discovery.
 Label all flow as inference, not observed runtime behavior.
