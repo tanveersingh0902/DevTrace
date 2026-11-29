@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, GitBranch } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Button } from "../../components/Button";
-import { Input } from "../../components/Input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { auth } from "../../lib/api-client";
 import { errorMessage } from "../../lib/errors";
 import { destination, useAuth } from "./useAuth";
@@ -24,6 +24,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
     const password = String(form.get("password"));
     const display_name = String(form.get("display_name") ?? "").trim();
     if (register && password !== form.get("confirm")) return setError("Passwords must match.");
+    // Control characters are rejected deliberately in display names.
+    // eslint-disable-next-line no-control-regex
     if (register && (!display_name || /[\x00-\x1f\x7f]/.test(display_name))) return setError("Enter a valid display name.");
     setBusy(true);
     setError("");
@@ -41,7 +43,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   }
 
   return <section className="auth-panel">
-    <GitBranch className="text-cyan-300" size={30} aria-hidden="true" />
+    <GitBranch className="text-brand-fg" size={30} aria-hidden="true" />
     <h1>{register ? "Create your account" : "Sign in to DevTrace"}</h1>
     <p className="muted">{register ? "Create a workspace identity to collaborate on projects." : "Access your projects and team workspace."}</p>
     {location.state?.registered && !register && <p role="status">Account created. Sign in to continue.</p>}

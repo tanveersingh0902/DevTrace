@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Circle, CircleCheck, CircleDot, Network } from "lucide-react";
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "../../components/PageState";
 import type { AnalysisRun, GraphStatus, JobStage, Project, RunExplorerSummary } from "../../lib/contracts";
 import { errorMessage } from "../../lib/errors";
@@ -16,6 +16,8 @@ import { usePolling } from "./usePolling";
 import { useRequest } from "./useRequest";
 import { FlowWorkspace } from "./FlowWorkspace";
 import { Workspace } from "./Workspace";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { STAGE_CLASS } from "@/lib/state-classes";
 
 const conflictMessages = { job_finished: "This job has already finished.", job_not_retryable: "Only failed or cancelled jobs can be retried." };
 
@@ -55,7 +57,7 @@ function StageList({ status }: { status: GraphStatus }) {
   return <ol className="stage-list" aria-label="Graph generation progress">{STAGES.map((stage, index) => {
     const state = status.status === "queued" ? (index === 0 ? "current" : "pending")
       : index < current ? "done" : index === current ? "current" : "pending";
-    return <li key={stage} className={"stage stage-" + state} aria-current={state === "current" ? "step" : undefined}>
+    return <li key={stage} className={STAGE_CLASS[state]} aria-current={state === "current" ? "step" : undefined}>
       {state === "done" ? <CircleCheck size={16} aria-hidden/> : state === "current" ? <CircleDot size={16} aria-hidden/>
         : <Circle size={16} aria-hidden/>}{graphStage[stage]}</li>;
   })}</ol>;
@@ -174,7 +176,7 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
       <div className="min-w-0"><h2 className="text-2xl">Architecture explorer</h2>
         {data && <p className="muted text-sm">Snapshot <span className="font-mono">{shortId(data.snapshot_id)}</span>
           {data.source_revision && <> at commit <span className="font-mono">{safeText(data.source_revision, 40).slice(0, 12)}</span></>}
-          {" · "}<span className={"status status-" + (data.status === "completed" ? "succeeded" : data.status)}>{runStatus[data.status]}</span></p>}
+          {" · "}<StatusBadge status={data.status}>{runStatus[data.status]}</StatusBadge></p>}
       </div>
       <RunSwitcher projectId={p} repositoryId={repositoryId} runId={runId} status={data?.status}/>
     </div>

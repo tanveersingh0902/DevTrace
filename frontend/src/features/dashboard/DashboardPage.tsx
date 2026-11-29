@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
 import { Folder, FolderOpen, Plus, ChevronRight } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "../../components/PageState";
 import { projects } from "../projects/api";
 import { ProjectForm } from "../projects/ProjectForm";
@@ -28,7 +28,7 @@ export function DashboardPage() {
         <p className="muted">Create your first project or ask a project owner to add you.</p></section> :
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{page.data.items.map(project =>
         <Link key={project.id} className="project-card" to={"/projects/" + project.id}>
-          <div className="flex items-center justify-between"><Folder size={22} className="text-cyan-300"/><span className="badge">{project.role}</span></div>
+          <div className="flex items-center justify-between"><Folder size={22} className="text-brand-fg"/><span className="badge">{project.role}</span></div>
           <h2>{project.name}</h2>{project.description && <p className="muted line-clamp-2">{project.description}</p>}
           <div className="card-foot">Updated {new Date(project.updated_at).toLocaleDateString()} <ChevronRight size={16}/></div>
         </Link>)}</div>}

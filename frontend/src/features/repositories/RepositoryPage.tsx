@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "../../components/PageState";
 import type { Job, JobDetail, Project } from "../../lib/contracts";
 import { errorMessage } from "../../lib/errors";
@@ -14,6 +14,7 @@ import { canManage, isActive, jobError, repositoryStatus, shortId, when } from "
 import { RepositoryForm } from "./RepositoryForm";
 import { useJobPolling } from "./useJobPolling";
 import { AnalysisRuns } from "../explorer/AnalysisRuns";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 export function RepositoryPage({ project, repositoryId }: { project: Project; repositoryId: string }) {
   const p = project.id;
@@ -76,7 +77,7 @@ export function RepositoryPage({ project, repositoryId }: { project: Project; re
   return <div className="space-y-5">
     <p className="breadcrumb"><Link to={"/projects/" + p + "/repositories"}>Repositories</Link> / {repo.name}</p>
     <div className="flex flex-wrap items-center gap-3"><h2 className="text-2xl">{repo.name}</h2>
-      <span className={"status status-" + repo.status.toLowerCase()}>{repositoryStatus[repo.status]}</span></div>
+      <StatusBadge status={repo.status}>{repositoryStatus[repo.status]}</StatusBadge></div>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {editing ? <Card title="Edit repository"><RepositoryForm initial={repo} cancel={() => setEditing(false)} save={async body => {

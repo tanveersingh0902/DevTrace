@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { RefreshCcw } from "lucide-react";
-import { Button } from "../../components/Button";
+import { Button } from "@/components/ui/button";
 import type { CircularDependencyResponse, GraphCycle, GraphSummary } from "../../lib/contracts";
 import { fixed, safeText } from "./labels";
 
@@ -64,8 +64,8 @@ export const MetricsPanel = memo(function MetricsPanel({ summary, cycles, cycles
       {cyclesError ? <div><p role="alert">{cyclesError}</p>
         <Button variant="ghost" onClick={reloadCycles}><RefreshCcw size={14}/>Retry</Button></div> :
         !cycles ? <p className="muted text-sm">Loading cycles…</p> : !cycles.cycles.length ?
-        <p className="text-sm text-emerald-300">No circular dependencies detected.</p> : <>
-          <p className="text-sm text-rose-300">{cycles.count} cycle{cycles.count === 1 ? "" : "s"} detected
+        <p className="text-sm text-success">No circular dependencies detected.</p> : <>
+          <p className="text-sm text-danger">{cycles.count} cycle{cycles.count === 1 ? "" : "s"} detected
             {cycles.truncated && " · " + cycles.cycles.length + " reported (server report limit)"}</p>
           <ul className="space-y-2">{cycles.cycles.map((cycle, index) => <li key={index} className="cycle-row">
             <p className="text-sm">{cycle.size} participants · {cycle.edges.length} edges</p>

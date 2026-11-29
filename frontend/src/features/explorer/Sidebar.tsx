@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { ChevronRight, FileCode2, Folder, Search } from "lucide-react";
-import { Button } from "../../components/Button";
-import { Input } from "../../components/Input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { FileSummary, GraphEdgeKind, GraphNode, GraphNodeKind } from "../../lib/contracts";
 import { EDGE_KINDS, GRAPH_LIMITS, NODE_KINDS, graph, type ProjectionQuery } from "./api";
 import { edgeKindLabel, nodeKindLabel, safeText } from "./labels";
@@ -22,7 +22,7 @@ export const SearchPanel = memo(function SearchPanel({ scope, onPick }: { scope:
     signal => graph.search(scope.projectId, scope.runId, term, signal));
   return <section className="side-section" aria-label="Search">
     <label className="relative">Search nodes
-      <Search size={15} className="pointer-events-none absolute bottom-2.5 left-3 text-slate-500" aria-hidden/>
+      <Search size={15} className="pointer-events-none absolute bottom-2.5 left-3 text-fg-subtle" aria-hidden/>
       <Input type="search" value={text} onChange={e => setText(e.target.value)} placeholder="File, symbol or package"
         className="pl-9" maxLength={200} aria-describedby="search-help"/></label>
     <p id="search-help" className="muted text-xs">Matches labels, paths and qualified names across the whole graph.</p>
@@ -34,7 +34,7 @@ export const SearchPanel = memo(function SearchPanel({ scope, onPick }: { scope:
           <button type="button" onClick={() => onPick(node)} className="result-row">
             <span className="pill">{nodeKindLabel[node.kind]}</span>
             <span className="min-w-0"><span className="block truncate">{safeText(node.label, 80)}</span>
-              <span className="block truncate font-mono text-xs text-slate-500">{safeText(node.path, 200)}</span></span>
+              <span className="block truncate font-mono text-xs text-fg-subtle">{safeText(node.path, 200)}</span></span>
           </button></li>)}</ul></div>)}
   </section>;
 });
@@ -97,13 +97,13 @@ function TreeLevel({ tree, visible, selected, onPick, depth }: {
   return <ul className={depth ? "tree-level" : undefined} aria-label={depth ? undefined : "Files"}>
     {dirs.map(([name, child]) => <li key={name}>
       <details open={depth < 1}><summary className="tree-row"><ChevronRight size={13} className="tree-chevron" aria-hidden/>
-        <Folder size={14} aria-hidden className="text-slate-500"/>{safeText(name, 80)}</summary>
+        <Folder size={14} aria-hidden className="text-fg-subtle"/>{safeText(name, 80)}</summary>
         <TreeLevel tree={child} visible={visible} selected={selected} onPick={onPick} depth={depth + 1}/></details>
     </li>)}
     {tree.files.map(file => <li key={file.path}>
       <button type="button" className={"tree-row tree-file" + (file.path === selected ? " tree-file-selected" : "")}
         onClick={() => onPick(file.path)} title={safeText(file.path, 1000)} aria-current={file.path === selected || undefined}>
-        <FileCode2 size={14} aria-hidden className={visible.has(file.path) ? "text-cyan-300" : "text-slate-600"}/>
+        <FileCode2 size={14} aria-hidden className={visible.has(file.path) ? "text-highlight-fg" : "text-fg-subtle"}/>
         <span className="truncate">{safeText(file.path.split("/").at(-1), 80)}</span>
         {file.status !== "parsed" && <span className="pill">{safeText(file.status, 16)}</span>}
       </button></li>)}

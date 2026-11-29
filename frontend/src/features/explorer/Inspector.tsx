@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { ArrowRight, Crosshair, Expand } from "lucide-react";
-import { Button } from "../../components/Button";
+import { Button } from "@/components/ui/button";
 import type {
   EdgeDetail, FileDetail, GraphEdge, GraphNode, GraphTraversalDirection, SymbolDetail
 } from "../../lib/contracts";
 import { graph } from "./api";
 import { confidenceLabel, displayLine, edgeKindLabel, fixed, nodeKindLabel, resolutionLabel, safeText } from "./labels";
 import { useRequest } from "./useRequest";
+import { CONFIDENCE_PILL_CLASS } from "@/lib/state-classes";
 
 type Scope = { projectId: string; runId: string };
 
@@ -45,7 +46,7 @@ function EdgeList({ title, edges, nodes, onSelectEdge }: {
         <span className="truncate">{safeText(source?.label ?? edge.source, 60)}</span><ArrowRight size={12} aria-hidden/>
         <span className="truncate">{safeText(target?.label ?? edge.target, 60)}</span>
         {edge.is_type_only && <span className="pill">type</span>}
-        <span className={"pill pill-" + edge.confidence}>{edge.confidence}</span>
+        <span className={CONFIDENCE_PILL_CLASS[edge.confidence]}>{edge.confidence}</span>
       </button></li>;
     })}</ul>
     {edges.length > 100 && <p className="muted text-xs">First 100 of {edges.length} shown.</p>}
@@ -67,7 +68,7 @@ function FileFacts({ detail }: { detail: FileDetail }) {
       const list = items as Array<Record<string, unknown>>;
       return list.length ? <div className="inspector-section" key={title as string}><h4>{title as string} ({list.length})</h4>
         <ul className="inspector-list">{list.slice(0, 60).map((item, i) => <li key={i} className="flex gap-2">
-          <span className="font-mono text-slate-500">{line(item)}</span>
+          <span className="font-mono text-fg-subtle">{line(item)}</span>
           <span className="truncate font-mono">{safeText(item[field as string] ?? item.name ?? item.kind, 160)}</span>
           {typeof item.kind === "string" && field !== "kind" && <span className="pill">{safeText(item.kind, 24)}</span>}
         </li>)}</ul>
@@ -86,7 +87,7 @@ function SymbolFacts({ detail }: { detail: SymbolDetail }) {
     </dl>
     {detail.children.length > 0 && <div className="inspector-section"><h4>Members ({detail.children.length})</h4>
       <ul className="inspector-list">{detail.children.slice(0, 60).map((child, i) => <li key={i} className="flex gap-2">
-        <span className="font-mono text-slate-500">L{displayLine(child.start_line) ?? "?"}</span>
+        <span className="font-mono text-fg-subtle">L{displayLine(child.start_line) ?? "?"}</span>
         <span className="truncate font-mono">{safeText(child.name ?? child.qualified_name, 120)}</span>
         <span className="pill">{safeText(child.kind, 24)}</span></li>)}</ul></div>}
   </>;
@@ -111,7 +112,7 @@ export function NodeInspector({ scope, node, canvasEdges, nodes, onSelectEdge, o
     <div>
       <p className="eyebrow">{nodeKindLabel[node.kind]}</p>
       <h3 className="inspector-title">{safeText(node.label, 200)}</h3>
-      <p className="break-all font-mono text-xs text-slate-400">{safeText(node.path, 600)}</p>
+      <p className="break-all font-mono text-xs text-fg-subtle">{safeText(node.path, 600)}</p>
     </div>
     <dl className="inspector-fields">
       {node.qualified_name && <Field label="Qualified name"><span className="font-mono">{safeText(node.qualified_name, 300)}</span></Field>}

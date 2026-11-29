@@ -1,16 +1,16 @@
 import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
+// Generated from design-system/tokens/tokens.json by design-system/scripts/build-tokens.mjs. Do not edit.
+import preset from "./tailwind.preset.js";
 
 export default {
+  presets: [preset as Config],
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
-      colors: {
-        accent: "#67e8f9"
-      },
-      boxShadow: {
-        panel: "0 18px 45px rgb(2 6 23 / 0.28)"
-      }
+      // Legacy alias kept for the pre-AURA stylesheet; resolves to the level-2 elevation token.
+      boxShadow: { panel: "var(--dt-shadow-md)" }
     }
   },
-  plugins: []
+  plugins: [animate]
 } satisfies Config;

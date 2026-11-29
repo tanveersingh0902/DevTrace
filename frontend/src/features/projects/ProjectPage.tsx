@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Card } from "../../components/Card";
-import { Button } from "../../components/Button";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "../../components/PageState";
 import { projects } from "./api";
 import { ProjectForm } from "./ProjectForm";

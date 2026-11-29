@@ -118,13 +118,18 @@ export function buildColorDoc(tree, current) {
   return head + start + "\n" + table.join("\n") + "\n\n" + end + rest.split(end)[1];
 }
 
+// Line endings are normalised: git may check files out with CRLF (core.autocrlf) on Windows.
+const readText = path => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 const tree = loadTokens();
 const colorDoc = join(DS, "foundations", "color.md");
-const outputs = { "tokens/tokens.css": buildCss(tree), "tokens/tailwind.preset.js": buildPreset(tree),
-  "foundations/color.md": buildColorDoc(tree, readFileSync(colorDoc, "utf8")) };
+const css = buildCss(tree), preset = buildPreset(tree);
+// The frontend image copies only frontend/, so the app consumes mirrored copies kept identical by --check.
+const outputs = { "tokens/tokens.css": css, "tokens/tailwind.preset.js": preset,
+  "../frontend/src/styles/tokens.css": css, "../frontend/tailwind.preset.js": preset,
+  "foundations/color.md": buildColorDoc(tree, readText(colorDoc)) };
 if (process.argv.includes("--check")) {
   const stale = Object.entries(outputs).filter(([file, text]) =>
-    !existsSync(join(DS, file)) || readFileSync(join(DS, file), "utf8") !== text).map(([file]) => file);
+    !existsSync(join(DS, file)) || readText(join(DS, file)) !== text).map(([file]) => file);
   if (stale.length) { console.error("Stale generated files: " + stale.join(", ")); process.exit(1); }
   console.log("Generated token files are up to date.");
 } else {
