@@ -301,3 +301,16 @@ rotated `HttpOnly`, `Secure`, `SameSite` cookies scoped to the common auth path.
 generic failures to prevent enumeration. Additive API fields are compatible; breaking
 changes get a new version prefix. FastAPI OpenAPI becomes the authoritative machine-readable
 contract after Phase 1.
+
+## Staged uploads and snapshot reads
+
+POST /projects/{project_id}/repositories/{repository_id}/upload takes multipart
+field file, requires Owner/Admin and ZIP_UPLOAD, and returns 201 with upload_id,
+repository_id and status STAGED. Snapshot processing is an internal operator action
+until M4 scheduling. Oversize uploads return 413 and invalid framing 422.
+
+GET /projects/{project_id}/repositories/{repository_id}/snapshots and its
+/{snapshot_id} item require membership and verify every parent identifier.
+Pagination uses UUID cursor and limit 1–100. Safe fields are id, repository_id,
+source_revision, content_digest, file_count, total_size and created_at.
+Unknown or mismatched identifiers return 404. Physical paths are excluded.

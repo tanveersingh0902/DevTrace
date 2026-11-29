@@ -193,3 +193,11 @@ Every schema change uses reviewed Alembic migrations. Add nullable columns befor
 them for populated data; separate large backfills from locking DDL; maintain rolling
 application/migration compatibility. No Neo4j, vector store, Redis schema, or blob store
 exists in Phase 0.
+
+## M3 persistence
+
+Revision remains 0005. Existing snapshot fields store actual revision, digest,
+counts and opaque UUID storage reference. Inventory and provenance are in a versioned
+manifest. Existing immutable update triggers, foreign keys and per-repository digest
+uniqueness remain authoritative. Filesystem publication precedes database commit.
+[Consistency and recovery](docs/PHASE_3_MILESTONES.md#storage-consistency-and-recovery)

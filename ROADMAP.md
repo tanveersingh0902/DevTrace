@@ -16,3 +16,6 @@ The browser workspace supports registration, session restoration and role-aware 
 | 9 · Operations and expansion | Planned | Recovery, observability, hardening, and additional languages |
 
 OS-1 adds the repository's open-source foundation alongside Phase 2. For verification results, see [development status](DEVELOPMENT_STATUS.md). The engineering plan owns the detailed scope and exit criteria. [Development roadmap](DEVELOPMENT_ROADMAP.md) · [Phase 2 milestones](docs/PHASE_2_MILESTONES.md)
+
+M2 merged through PR #16 with successful hosted CI. M3 adds staged ZIP uploads and
+internal immutable snapshot publication. Durable scheduling and recovery follow in M4.
