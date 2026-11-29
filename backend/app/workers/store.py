@@ -47,7 +47,8 @@ class JobStore:
         record_job_event(db, name, None, job.project_id, "worker:" + self.worker_id[:120], job.id)
 
     def set_repository(self, db: Session, job: Job, status: RepositoryStatus):
-        db.execute(update(Repository).where(Repository.id == job.repository_id).values(status=status))
+        if job.kind != "STRUCTURAL":
+            db.execute(update(Repository).where(Repository.id == job.repository_id).values(status=status))
 
     def close_attempt(self, db: Session, job: Job, outcome: AttemptOutcome, code: str | None = None):
         db.execute(update(JobAttempt).where(
@@ -135,12 +136,14 @@ class JobStore:
         with self.sessions() as db, db.begin():
             row = db.execute(update(Job).where(
                 Job.id == claim.job_id, Job.fence == claim.fence, Job.status == JobStatus.RUNNING,
+                Job.lease_expires_at > func.clock_timestamp(),
             ).values(**values).returning(Job.cancel_requested_at)).first()
         return None if row is None else row[0] is not None
 
     def held(self, db: Session, claim: Claim) -> Job | None:
         return db.scalar(select(Job).where(Job.id == claim.job_id, Job.fence == claim.fence,
-                                           Job.status == JobStatus.RUNNING).with_for_update())
+                                           Job.status == JobStatus.RUNNING,
+                                           Job.lease_expires_at > func.clock_timestamp()).with_for_update())
 
     def finalizer(self, claim: Claim):
         """Mark success in the same transaction that publishes or reuses the snapshot."""

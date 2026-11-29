@@ -1,1 +1,1 @@
-"""Static-analysis components are intentionally deferred beyond Phase 1."""
+"""Snapshot-scoped structural analysis for JavaScript and TypeScript."""

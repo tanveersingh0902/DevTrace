@@ -4,7 +4,7 @@
 **Format:** HTTPS JSON, UTF-8
 **Status:** Health, readiness, version metadata, authentication, projects, memberships,
 repository registration, staged uploads, snapshots and durable import jobs are implemented.
-Analysis, graph and AI routes are planned.
+Project-scoped analysis submission, polling, listing and cancellation are implemented. Explorer, graph and AI routes are planned.
 
 ## Conventions
 
@@ -209,17 +209,15 @@ problem-details envelope. Snapshot writes have no public endpoint.
 5. Try deletion as the former owner (403), then delete as the new owner (204).
    Both accounts should now receive 404 on the detail URL.
 
-### Planned analysis behavior
+### Structural analysis runs
 
 Analysis runs include source reference, status, snapshot identity, analyzer version, counts,
 timestamps, and safe failure information. File/symbol/node/edge responses include run-scoped
 identity, display data, and applicable provenance/evidence.
 
-Analysis creation body contains `repository_source_id` and optional ref and requires an
-idempotency key. The response is the polling resource; clients back off after terminal
-state. M2 provides an internal GitHub acquisition adapter. Registering a repository
-still returns REGISTERED and performs no network I/O. Analysis execution and
-public acquisition/job endpoints belong to later milestones.
+Submit `{"snapshot_id":"<uuid>"}` or `{"repository_source_id":"<uuid>","ref":"main"}` with an `Idempotency-Key`. A repository selector picks the newest published matching snapshot. Optional ref matches a stored commit SHA or an explicitly requested ref from a successful GitHub import. When both IDs are supplied they must match. The first request returns 202 and matching replays return 200 with the same run. A changed request with the same key returns 422.
+
+The response includes the run and snapshot IDs, digest, source revision, analyzer version, configuration, timestamps, safe error code, counts and a diagnostic summary. Counts are null until publication. Poll until `completed`, `failed` or `cancelled`. List runs newest first with `cursor` and `limit` (default 20, maximum 100). Queued cancellation returns 200 and pending cancellation returns 202. The separate summary, file, symbol and graph routes below belong to future explorer work.
 
 Explorer routes require a completed run and otherwise return `409 analysis_not_complete`.
 `GET /graph` supports `center_node_id`, `depth` (initially 1–3), `direction`, relationship/

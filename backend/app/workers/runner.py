@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.acquisition.github import GitHubProvider
 from app.acquisition.zip import ZipProvider
+from app.analysis import processor
 from app.core.config import Settings
 from app.models.job import JobKind
 from app.services.projects import Projects
@@ -109,6 +110,9 @@ class Worker:
     async def process(self, claim: Claim, lease: Lease):
         with self.sessions() as db:
             projects = Projects(db, claim.requested_by, f"job-{claim.job_id}")
+            if claim.kind == JobKind.STRUCTURAL:
+                processor.process(projects, self.settings, claim, lease, self.store.finalizer(claim))
+                return
             await SnapshotProcessor(projects, self.settings).process(
                 claim.project_id, claim.repository_id, self.provider(claim),
                 requested_ref=claim.requested_ref if claim.kind == JobKind.GITHUB_IMPORT else KEEP,

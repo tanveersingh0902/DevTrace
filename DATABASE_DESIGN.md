@@ -3,8 +3,7 @@
 **Database:** PostgreSQL 15+
 **Access/migrations:** SQLAlchemy 2.x and Alembic
 
-**Implemented:** Phase 2 Milestone 1 creates `users`, `audit_events`, and
-`auth_rate_limits`. Milestone 2 adds session families and token history.
+The schema at revision `20261201_0007` includes identity, projects, repository sources, published snapshots, durable jobs and versioned structural analysis.
 
 ## Milestone 1 schema
 
@@ -103,7 +102,11 @@ Downgrading to revision 0004 removes both new tables and the snapshot trigger fu
 - Deletion is restrictive by default; project/source deletion needs an explicit retention
   workflow rather than an accidental cascade.
 
-## Core tables
+## Structural persistence at revision 20261201_0007
+
+A structural job pins `input_snapshot_id`. Its ID also identifies the `analysis_runs` row containing analyzer version, configuration, extraction counts and diagnostic summary. `analysis_files` keys file metadata by run and path. `structural_entries` stores typed module, symbol, import, export and diagnostic rows with a composite file foreign key, ordinal, spans and optional binding metadata. A unique run/symbol identity index supports scoped lookup. Database triggers seal published output and validate the structural job scope. Existing jobs and snapshots survive upgrade. Downgrade to 0006 refuses to discard structural jobs.
+
+## Core tables and future graph design
 
 | Table | Purpose and essential fields |
 | --- | --- |
@@ -117,12 +120,12 @@ Downgrading to revision 0004 removes both new tables and the snapshot trigger fu
 | `jobs` | Project, repository, requester and retry-of FKs, kind, status, stage, ref or upload, idempotency key and request hash, attempts, fence, lease, cancellation, safe error, result snapshot and revision, times |
 | `job_attempts` | Job FK, attempt number, fence, worker ID, outcome, safe error, start and finish times |
 | `analysis_runs` | Project/source/requester IDs, status, commit SHA/content digest, analyzer version, counts, times, safe failure fields |
-| `analysis_jobs` | Unique run ID, state, attempts, lease owner/expiry, availability/start/finish/cancel/error fields |
-| `source_files` | Run ID, normalized path, language, digest, byte/line count, parse status/error; unique run+path |
-| `symbols` | Run/file IDs, kind/name/qualified name/visibility, span, fingerprint, metadata |
+| `jobs` with kind `STRUCTURAL` | Run lifecycle, attempts, lease, cancellation and safe errors |
+| `analysis_files` | Run and normalized path form the key. Rows record language, digest, byte size and parse status. |
+| `structural_entries` | File key and ordinal, category, kind, names, provenance, stable and parent IDs, unresolved import/export metadata |
 | `graph_nodes` | Run/symbol/file IDs, kind/label/qualified name/fingerprint, metadata |
 | `graph_edges` | Run/source/target node IDs, relationship, confidence, evidence span, metadata |
-| `analysis_diagnostics` | Run/file IDs, severity, code, message, location, metadata |
+| Diagnostic entries | `structural_entries.category = 'diagnostic'` records the safe code and span |
 | `ai_conversations` | Project/run/creator IDs, title, timestamps |
 | `ai_messages` | Conversation ID, role/content, citations, provider/model/usage/status/timestamps |
 | `audit_events` | Actor/project IDs, event/target fields, request ID, safe details, timestamp |
@@ -140,24 +143,24 @@ erDiagram
   JOBS ||--o{ JOB_ATTEMPTS : records
   JOBS }o--o| REPOSITORY_SNAPSHOTS : produces
   PROJECTS ||--o{ ANALYSIS_RUNS : has
-  ANALYSIS_RUNS ||--|| ANALYSIS_JOBS : schedules
-  ANALYSIS_RUNS ||--o{ SOURCE_FILES : inventories
-  ANALYSIS_RUNS ||--o{ SYMBOLS : extracts
+  JOBS ||--o| ANALYSIS_RUNS : executes
+  ANALYSIS_RUNS ||--o{ ANALYSIS_FILES : inventories
+  ANALYSIS_FILES ||--o{ STRUCTURAL_ENTRIES : contains
   ANALYSIS_RUNS ||--o{ GRAPH_NODES : contains
   GRAPH_NODES ||--o{ GRAPH_EDGES : participates
-  ANALYSIS_RUNS ||--o{ ANALYSIS_DIAGNOSTICS : emits
+  ANALYSIS_RUNS }o--|| REPOSITORY_SNAPSHOTS : analyzes
   ANALYSIS_RUNS ||--o{ AI_CONVERSATIONS : grounds
   AI_CONVERSATIONS ||--o{ AI_MESSAGES : contains
 ```
 
 ## Job and run lifecycle
 
-`analysis_runs.status` is `queued`, `running`, `completed`, `failed`, or `cancelled`.
+The analysis API projects the job status as `queued`, `running`, `completed`, `failed`, or `cancelled`.
 Allowed transitions: `queued -> running -> completed|failed|cancelled`, or `queued ->
 cancelled`. User cancellation requests it; workers commit terminal status only at safe
 checkpoints. A completed run has a commit SHA or content digest.
 
-`analysis_jobs` isolates retry/lease mechanics. Workers claim rows via `FOR UPDATE SKIP
+`jobs` isolates retry/lease mechanics. Workers claim rows via `FOR UPDATE SKIP
 LOCKED`, set a lease, and may only finalize their lease. Retries are bounded and stale
 leases can be reclaimed safely.
 

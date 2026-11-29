@@ -1,7 +1,8 @@
 # DevTrace Architecture
 
-**Status:** Phase 2 browser and backend implementation available for manual acceptance
-**Last updated:** 2026-11-28
+**Status** · Phase 3 repository intake merged. Phase 4 structural analysis implemented locally.
+
+**Last updated** · 2026-11-29
 
 ## System boundary
 
@@ -47,13 +48,11 @@ does not import HTTP code. Pydantic contracts and ORM models remain separate.
 
 ## Analysis pipeline
 
-1. An editor creates an analysis run for a repository source and ref.
-2. The API persists a `queued` run/job and returns immediately.
-3. A worker claims a lease, pins commit SHA/content digest, and enforces limits.
-4. Tree-sitter parses supported files; language extractors emit files, symbols, links, and diagnostics.
-5. The resolver links only evidence-backed references; unresolved/ambiguous facts remain explicit.
-6. NetworkX validates a directed multigraph and calculates bounded metrics.
-7. The worker persists artifacts and marks the run `completed`, `failed`, or `cancelled`.
+1. A Member selects a published snapshot. Submission pins its ID, analyzer version and configuration in PostgreSQL.
+2. The worker claims a structural job, verifies the manifest and hashes each declared file through local storage.
+3. A supervised parser process reads bounded source bytes and emits syntax records with byte spans.
+4. The worker streams file results into a transaction, rechecks project access, then invokes the fenced job finalizer. Rollback discards partial output on failure, cancellation or lost ownership.
+5. Phase 5 can consume unresolved module specifiers and symbol identities from completed runs. [Structural output contract](docs/PHASE_4_MILESTONES.md)
 
 Completed analysis runs are immutable. Re-analysis creates a new run, making graph links,
 AI citations, debugging, and future comparisons reproducible.
@@ -136,7 +135,7 @@ policy, streaming limits and cleanup. A future job must authorize and scope the
 repository lookup before acquisition and release the database transaction before
 network I/O. M3 owns content validation and publication, and M4 owns durable
 state changes, retries and audit correlation. [Acquisition contract](docs/PHASE_3_MILESTONES.md#github-acquisition)
-MEMBER is the intended minimum for future analysis operations. VIEWER has read-only
+MEMBER is the minimum for analysis submission and cancellation. VIEWER has read-only
 access within the project.
 
 The route dependency binds the authenticated user, request ID and database session to the

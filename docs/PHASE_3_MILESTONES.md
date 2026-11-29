@@ -407,7 +407,7 @@ and snapshot metadata only. The server enforces every permission independently.
 | Frontend intake, polling, role controls and states | Vitest, `tsc -b`, production build | Verified locally |
 | End-to-end GitHub and ZIP intake through worker processes | E2E smoke, 23 checks | Verified locally |
 | Imported code is never executed | No execution path exists. E2E stores Python and `postinstall` fixtures unexecuted | Verified by design and test |
-| Hosted CI on the Phase 3 PR | GitHub Actions | Pending |
+| Hosted CI on the Phase 3 PR | GitHub Actions | Passed on PR #19, merged at `7e9c11d` |
 | Manual browser acceptance (below) | Maintainer | Pending |
 
 ### Manual browser acceptance

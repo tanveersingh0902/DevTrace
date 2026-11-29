@@ -121,15 +121,19 @@ class Jobs:
             raise not_found()
         if previous.status not in RETRYABLE:
             raise ApplicationError(409, "job_not_retryable", "Only failed or cancelled imports can be retried.")
+        if previous.kind == JobKind.STRUCTURAL:
+            from app.services.analysis import submit
+            job, created = submit(self, project_id, previous.repository_id, previous.input_snapshot_id, None, key, previous)
+            return self.detail(job), created
         job, created = self.enqueue(project_id, previous.repository_id, upload_id=previous.upload_id,
                                     requested_ref=previous.requested_ref, key=key, retry_of=previous)
         return self.detail(job), created
 
-    def cancel(self, project_id: UUID, job_id: UUID):
+    def cancel(self, project_id: UUID, job_id: UUID, *, analysis_only=False):
         """Queued jobs end immediately. Running jobs stop at the worker's next safe checkpoint."""
-        self.projects.require(project_id, Role.ADMIN, write=True)
+        self.projects.require(project_id, Role.MEMBER if analysis_only else Role.ADMIN, write=True)
         job = store.scoped_job(self.db, project_id, job_id, lock=True)
-        if job is None:
+        if job is None or (analysis_only and job.kind != JobKind.STRUCTURAL):
             raise not_found()
         if job.status not in CANCELLABLE:
             raise ApplicationError(409, "job_finished", "This job has already finished.")
@@ -138,7 +142,8 @@ class Jobs:
             repository = self.repositories.lookup(project_id, job.repository_id)
             job.status, job.finished_at, job.cancel_requested_at = JobStatus.CANCELLED, now, now
             job.error_code, job.error_retryable = "cancelled", False
-            repository.status = store.settled_status(self.db, job.repository_id, job.id)
+            if job.kind != JobKind.STRUCTURAL:
+                repository.status = store.settled_status(self.db, job.repository_id, job.id)
             self.event("job.cancelled", job)
         elif job.cancel_requested_at is None:
             job.cancel_requested_at = now

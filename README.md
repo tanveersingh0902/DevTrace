@@ -11,6 +11,8 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## What works today
 
+- Members can start structural analysis of a published snapshot through the API. Viewers can poll its status and see extraction counts and diagnostics. The worker indexes JavaScript, JSX, TypeScript and TSX. [Phase 4 contracts and smoke test](docs/PHASE_4_MILESTONES.md)
+
 - Repository intake in the browser. Owners and admins register public GitHub repositories or ZIP archives, import a branch, tag or commit, upload ZIPs with progress, and cancel or retry imports. All members see status, import history and immutable snapshot metadata. [Intake UI](docs/PHASE_3_MILESTONES.md#m5-repository-intake-ui)
 - Durable PostgreSQL import jobs processed by independent worker processes, with leases, fencing, bounded retries, cancellation and crash recovery. Imported code is never executed. [Jobs API](API_DESIGN.md#durable-import-jobs) · [Guarantees](docs/PHASE_3_MILESTONES.md#m4-durable-jobs-and-workers)
 - Public GitHub acquisition pinned to a verified commit, secure ZIP validation and content-addressed snapshots. Optional fixture smoke test: `.\backend\.venv\Scripts\python.exe -m app.acquisition.smoke`. [Acquisition limits](docs/PHASE_3_MILESTONES.md#github-acquisition)
@@ -24,7 +26,7 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## Planned features and roadmap
 
-Phase 3 (repository intake) is implemented and locally verified. Hosted CI and manual acceptance are pending. Phase 4 adds structural analysis of snapshots. [Public roadmap](ROADMAP.md) · [Phase 3 acceptance](docs/PHASE_3_MILESTONES.md#phase-3-acceptance-checklist) · [Verification history](DEVELOPMENT_STATUS.md)
+Phase 3 merged through PR #19 with passing hosted CI. Phase 4 adds structural analysis of published snapshots. The dependency graph and explorer APIs are planned for Phase 5. [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
 
 ## Stack and architecture
 
@@ -63,7 +65,7 @@ backend/
 frontend/
   src/               React app, dashboard, components, API client, and tests
   package-lock.json  npm dependency lockfile
-docs/                Phase 2 and Phase 3 milestone guides and exit criteria
+docs/                Phase 2–4 milestone guides and exit criteria
 ```
 
 ## Local development on Windows
