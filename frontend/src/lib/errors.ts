@@ -45,12 +45,13 @@ export function errorMessage(error: unknown, overrides: Record<string, string> =
   if (overrides[code]) return overrides[code];
   if (codes[code]) return codes[code];
   if (axios.isAxiosError(error) && !axios.isCancel(error)) {
-    // No response at all, or a 5xx the API never produced (every API response carries X-Request-ID,
-    // so a 5xx without it comes from the dev proxy failing to reach the API).
     if (!response && (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT"))
       return "The DevTrace API did not respond in time. Try again.";
     if (!response) return UNREACHABLE;
-    if (response.status >= 500 && !response.headers?.["x-request-id"]) return UNREACHABLE;
+    // Every API error has a problem body with a code and an X-Request-ID header. Browsers hide that header
+    // on cross-origin calls, so either signal marks a 5xx as the API's own; with neither, a proxy failed.
+    const fromApi = code !== "" || !!response.headers?.["x-request-id"];
+    if (response.status >= 500 && !fromApi) return UNREACHABLE;
   }
   switch (response?.status) {
     case 401: return "Sign-in failed. Check your email and password or sign in again.";

@@ -16,4 +16,6 @@ it("separates an unreachable API from a real server error", () => {
   // The dev proxy answers 5xx without the API's request ID when the API is down.
   expect(errorMessage(reply(502, "", {}))).toMatch(/could not be reached/);
   expect(errorMessage(reply(500, {}))).toMatch(/could not be completed/);
+  // Cross-origin deployments cannot read X-Request-ID; the problem body still identifies an API error.
+  expect(errorMessage(reply(500, { code: "internal_error" }, {}))).toMatch(/could not be completed/);
 });
