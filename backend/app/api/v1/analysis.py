@@ -20,8 +20,10 @@ def submit(project_id: UUID, body: AnalysisCreate, key: Key, service: Service, r
 
 
 @router.get("", response_model=Page[RunResponse])
-def list_runs(project_id: UUID, service: Service, cursor: UUID | None = None, limit: Limit = 20):
-    return analysis.page(service, project_id, cursor, limit)
+def list_runs(project_id: UUID, service: Service, cursor: UUID | None = None, limit: Limit = 20,
+              repository_source_id: UUID | None = None, snapshot_id: UUID | None = None):
+    return analysis.page(service, project_id, cursor, limit, repository_id=repository_source_id,
+                         snapshot_id=snapshot_id)
 
 
 @router.get("/{run_id}", response_model=RunResponse)

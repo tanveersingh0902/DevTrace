@@ -31,7 +31,8 @@ function adapter(handler: Handler, calls: Call[] = []): AxiosAdapter {
     const body = config.data instanceof FormData ? config.data : JSON.parse(config.data || "{}");
     const call = { url: config.url!, method: config.method!, body, config };
     calls.push(call);
-    const [status, data] = handler(call);
+    // Phase 6: repository pages also list the repository's analysis runs.
+    const [status, data] = call.url.endsWith("/analysis-runs") ? [200, empty] : handler(call);
     const response = { data, status, statusText: "", headers: {}, config };
     if (status >= 400) throw new AxiosError("HTTP error", undefined, config, undefined, response);
     return response;
@@ -104,7 +105,7 @@ it("imports a GitHub ref, follows worker stages and stops polling when finished"
   const post = calls.find(c => c.method === "post")!;
   expect(post.body).toEqual({ requested_ref: "v1.0" });
   expect(post.config.headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
-  expect(await screen.findByText(/3 files/)).toBeInTheDocument();
+  expect(within(await screen.findByRole("list", { name: "Snapshots" })).getByText(/3 files/)).toBeInTheDocument();
   const polls = calls.filter(c => c.url === base + "/jobs/" + jid).length;
   await new Promise(resolve => setTimeout(resolve, 50));
   expect(calls.filter(c => c.url === base + "/jobs/" + jid).length).toBe(polls);
@@ -152,7 +153,7 @@ it("shows real upload progress while the transfer is in flight", async () => {
       await new Promise<void>(resolve => { finish = resolve; });
       throw new AxiosError("canceled", "ERR_CANCELED", config);
     }
-    const data = config.url!.endsWith("/jobs") || config.url!.endsWith("/snapshots") ? empty
+    const data = config.url!.endsWith("/jobs") || config.url!.endsWith("/snapshots") || config.url!.endsWith("/analysis-runs") ? empty
       : config.url === item ? zip : project("ADMIN");
     return { data, status: 200, statusText: "", headers: {}, config };
   };
@@ -227,7 +228,7 @@ it.each(["MEMBER", "VIEWER"])("hides import, retry and edit controls from %s", a
   expect(screen.queryByRole("heading", { name: "Import from GitHub" })).toBeNull();
   expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Edit details" })).toBeNull();
-  expect(screen.getByText(/3 files/)).toBeInTheDocument();
+  expect(within(screen.getByRole("list", { name: "Snapshots" })).getByText(/3 files/)).toBeInTheDocument();
 });
 
 it("explains conflicts and pauses polling after repeated failures", async () => {

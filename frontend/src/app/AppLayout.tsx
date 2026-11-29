@@ -1,11 +1,13 @@
 import type { PropsWithChildren } from "react";
 import { Braces, Github, LogOut } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { auth } from "../lib/api-client";
 import { useAuth } from "../features/auth/useAuth";
 
 export function AppLayout({ children }: PropsWithChildren) {
   const { user } = useAuth();
+  // The explorer workspace uses the full viewport width; other pages keep the reading width.
+  const wide = /\/runs\/[^/]+$/.test(useLocation().pathname);
   return <div className="min-h-screen">
     <header className="topbar"><div className="shell flex min-h-16 items-center justify-between gap-3">
       <Link className="brand" to="/dashboard"><span className="brand-mark"><Braces size={20}/></span>DevTrace</Link>
@@ -17,6 +19,6 @@ export function AppLayout({ children }: PropsWithChildren) {
         <a aria-label="DevTrace source repository" className="nav-action" href="https://github.com/tanveersingh0902/DevTrace"><Github size={18}/></a>
       </nav>
     </div></header>
-    <main className="shell py-10">{children}</main>
+    <main className={wide ? "shell-wide py-6" : "shell py-10"}>{children}</main>
   </div>;
 }

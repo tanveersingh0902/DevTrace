@@ -507,3 +507,42 @@ def test_concurrent_submission_creates_one_job(env, pg_engine, key):
     assert len({r.json()["id"] for r in responses if r.status_code < 300}) == 1
     with Session(pg_engine) as db:
         assert db.scalar(select(func.count()).select_from(Job)) == 1
+
+
+def test_upload_lock_wait_does_not_block_other_requests(env):
+    """An upload waiting for the project write lock must not stall the event loop for other requests."""
+    item = env.repository()
+    project_id = env.project.rsplit("/", 1)[-1]
+    holder = env.sessions()
+    holder.execute(text("SELECT id FROM projects WHERE id = :id FOR SHARE"), {"id": project_id})
+    holder_pid = holder.scalar(text("SELECT pg_backend_pid()"))
+    results = {}
+
+    def run(name, work):
+        thread = threading.Thread(target=lambda: results.__setitem__(name, work()), daemon=True)
+        thread.start()
+        return thread
+
+    try:
+        uploading = run("upload", lambda: env.api.post(item + "/upload", headers=env.headers["OWNER"],
+                                                       files={"file": ("source.zip", archive([("a.txt", "x")]))}))
+        blocked = 0
+        for _ in range(600):
+            # A fresh transaction per poll: pg_stat_activity is snapshotted for the life of a transaction.
+            with env.sessions() as db:
+                blocked = db.scalar(text("SELECT count(*) FROM pg_stat_activity "
+                                         "WHERE :holder = ANY(pg_blocking_pids(pid))"), {"holder": holder_pid})
+            if blocked or not uploading.is_alive():
+                break
+            time.sleep(0.05)
+        assert blocked, ("upload never waited for the project lock", getattr(results.get("upload"), "text", None))
+        probe = run("probe", lambda: env.api.get("/api/v1"))
+        probe.join(10)
+        assert not probe.is_alive(), "the API stopped serving requests while an upload waited for a lock"
+        assert results["probe"].status_code == 200
+        assert uploading.is_alive()
+    finally:
+        holder.rollback()
+        holder.close()
+    uploading.join(30)
+    assert results["upload"].status_code == 201, results["upload"].text

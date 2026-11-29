@@ -6,6 +6,9 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Added
 
+- Phase 6 adds the interactive architecture explorer: repository-scoped analysis runs and submission, structural and graph job polling with cancel/retry by role, a lazy-loaded React Flow canvas with dagre layout, custom file/module/symbol/external/unresolved nodes, parallel-preserving directed edges with multiplicity, confidence, resolution and type-only styling, minimap, controls, fit view and fullscreen, debounced search, file tree, node/relationship/type-only filters, bounded neighborhood focus and expansion, node and relationship inspectors with one-based source lines and evidence, metrics, coupling and circular dependency highlighting, deep links and truncation notices. [Explorer contract](docs/PHASE_6_MILESTONES.md)
+- `GET /analysis-runs` accepts optional `repository_source_id` and `snapshot_id` filters for repository-scoped run navigation.
+
 - Phase 5 adds the deterministic JS/TS dependency resolver (relative/extension/index probing, named/default/namespace/side-effect/`import = require`, aliases, re-exports, type-only vs value semantics, external packages, ambiguous and unresolved references, and passive JSONC `tsconfig.json`/`jsconfig.json` path aliases), NetworkX `MultiDiGraph` builder with coupling metrics and SCC circular dependency detection, durable `DEPENDENCY_GRAPH` worker processing with immutable PostgreSQL storage (`20261202_0008`), bounded explorer APIs and typed frontend contracts for Phase 6. [Dependency graph contract](docs/PHASE_5_MILESTONES.md)
 - Phase 4 adds snapshot-scoped JavaScript and TypeScript structural records, parser diagnostics, isolated parsing and project-scoped analysis runs (`structural-1`). Revision `20261201_0007` extends the durable job queue. [Analyzer contract](docs/PHASE_4_MILESTONES.md)
 
@@ -26,6 +29,11 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 - PostgreSQL account registration with Argon2id passwords, registration audit events, shared rate limits, and reversible Alembic migrations.
 - MIT license, community policies, contributor guide, public roadmap, issue forms, and a pull request template.
 - Separate backend and frontend CI jobs covering migrations, PostgreSQL integration tests, TypeScript, frontend tests, and the production build.
+
+### Fixed
+
+- ZIP uploads no longer block the API event loop while waiting for the project write lock. A concurrent read holding the project share lock could previously freeze every request.
+- Sign-in after session restoration keeps explorer deep-link query strings.
 
 ### Changed
 

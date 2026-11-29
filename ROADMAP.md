@@ -9,8 +9,8 @@ The browser workspace supports registration, session restoration and role-aware 
 | 2 · Identity and project access | Merged | M4 merged through PR #12 with passing hosted CI. |
 | 3 · Repository intake | Merged | PR #19 passed hosted CI. Manual browser acceptance is tracked separately. [Milestone gates](docs/PHASE_3_MILESTONES.md#phase-3-acceptance-checklist) |
 | 4 · Structural analysis | Merged | PR #21 (`e2be06d`) passed hosted CI. Versioned JS, JSX, TS and TSX analysis of immutable snapshots. [Output contract](docs/PHASE_4_MILESTONES.md) |
-| 5 · Dependency graph | Implemented locally | NetworkX multigraph engine, resolver, PostgreSQL persistence, worker jobs and bounded explorer API (`20261202_0008`). [Graph contract](docs/PHASE_5_MILESTONES.md) |
-| 6 · Architecture explorer | Planned | Interactive graph navigation, filters, and source details |
+| 5 · Dependency graph | Merged | PR #23 (`a0791f0`) passed hosted CI. NetworkX multigraph engine, resolver, PostgreSQL persistence, worker jobs and bounded explorer API (`20261202_0008`). [Graph contract](docs/PHASE_5_MILESTONES.md) |
+| 6 · Architecture explorer | Implemented locally | React Flow explorer with run navigation, graph lifecycle, filters, search, bounded traversal, inspectors, metrics and cycles. Awaiting PR and hosted CI. [Explorer contract and acceptance](docs/PHASE_6_MILESTONES.md) |
 | 7 · Execution flows | Planned | Static call and route-to-handler relationships with evidence |
 | 8 · Grounded AI | Planned | Snapshot-scoped explanations with source citations |
 | 9 · Operations and expansion | Planned | Recovery, observability, hardening, and additional languages |

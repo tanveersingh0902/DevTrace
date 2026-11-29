@@ -13,6 +13,7 @@ import { JobMonitor } from "./JobMonitor";
 import { canManage, isActive, jobError, repositoryStatus, shortId, when } from "./labels";
 import { RepositoryForm } from "./RepositoryForm";
 import { useJobPolling } from "./useJobPolling";
+import { AnalysisRuns } from "../explorer/AnalysisRuns";
 
 export function RepositoryPage({ project, repositoryId }: { project: Project; repositoryId: string }) {
   const p = project.id;
@@ -106,6 +107,7 @@ export function RepositoryPage({ project, repositoryId }: { project: Project; re
     {manage && !monitoring && <ImportPanel repository={repo} disabled={busy} queued={queued}/>}
     <ImportHistory page={history} cursors={cursors} setCursors={setCursors} busy={busy || !!monitoring}
       retry={manage && !monitoring ? retry : undefined}/>
+    <AnalysisRuns project={project} repository={repo} revision={revision}/>
     <SnapshotHistory projectId={p} repositoryId={repo.id} revision={revision}/>
   </div>;
 }

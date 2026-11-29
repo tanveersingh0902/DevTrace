@@ -193,3 +193,30 @@ def test_cross_project_and_queued_cancellation(env, snapshot):
     result = env.api.post(url + "/" + rid + "/cancel", headers=env.headers["MEMBER"])
     assert result.status_code == 200 and result.json()["status"] == "cancelled"
     assert env.worker().run(drain=True) == 0
+
+
+@pytest.mark.postgres
+def test_run_list_filters_stay_project_scoped(env, snapshot):
+    item, sid = snapshot
+    rid_repo = item.split("/")[-1]
+    url = env.project + "/analysis-runs"
+    rid = env.api.post(url, headers=env.headers["MEMBER"] | {"Idempotency-Key": "filters"},
+                       json={"snapshot_id": sid}).json()["id"]
+    viewer = env.headers["VIEWER"]
+
+    def ids(**params):
+        response = env.api.get(url, headers=viewer, params=params)
+        assert response.status_code == 200, response.text
+        return [run["id"] for run in response.json()["items"]]
+
+    assert ids(repository_source_id=rid_repo) == [rid]
+    assert ids(snapshot_id=sid) == [rid]
+    assert ids(repository_source_id=rid_repo, snapshot_id=sid) == [rid]
+    assert ids(repository_source_id=env.repository().split("/")[-1]) == []
+    assert ids(snapshot_id=str(uuid4())) == []
+    assert env.api.get(url, headers=viewer, params={"repository_source_id": "bad"}).status_code == 422
+    owner = env.headers["OWNER"]
+    other = env.api.post("/api/v1/projects", headers=owner, json={"name": "Elsewhere"}).json()["id"]
+    foreign = env.api.get("/api/v1/projects/" + other + "/analysis-runs", headers=owner,
+                          params={"repository_source_id": rid_repo})
+    assert foreign.status_code == 200 and foreign.json()["items"] == []

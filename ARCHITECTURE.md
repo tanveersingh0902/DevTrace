@@ -1,6 +1,6 @@
 # DevTrace Architecture
 
-**Status** · Phase 4 structural analysis merged through PR #21 (`e2be06d`). Phase 5 dependency graph engine and explorer APIs implemented locally.
+**Status** · Phase 5 dependency graph engine and explorer APIs merged through PR #23 (`a0791f0`). Phase 6 interactive architecture explorer implemented locally.
 
 **Last updated** · 2026-11-29
 
@@ -41,6 +41,14 @@ Frontend uses feature modules: `app`, `features` (auth/projects/analysis/explore
 `components`, `lib`, and `types`. React Router owns URL state. React Flow consumes a
 server-filtered projection and owns only visual state. Axios is sufficient initially;
 introduce a query cache only when invalidation complexity proves it necessary.
+
+The Phase 6 explorer (`frontend/src/features/explorer`) is lazy-loaded on
+`/projects/:p/repositories/:r/runs/:run`. Filters, focus, depth, direction, limits and
+selection live in the query string. Every projection, neighborhood, search and detail
+request is abortable and keyed so stale responses are discarded; the client never
+requests more than 500 nodes, 2,000 edges or depth 10 and adopts lower caps the server
+reports. dagre layout is recomputed only when the visible topology changes. Parallel
+edges keep their stable IDs and render as separate curves. [Explorer contract](docs/PHASE_6_MILESTONES.md)
 
 Backend modules are `api`, `core`, `models`, `repositories`, `services`, `analysis`, `dependencies`, `source`, `acquisition`, and `workers` (`ai` planned). Routes handle transport; services own use cases/authorization; analysis and dependency graph construction do not import HTTP code. Pydantic contracts and ORM models remain separate.
 

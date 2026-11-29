@@ -15,12 +15,31 @@ const codes: Record<string, string> = {
   upload_timeout: "The upload timed out. Check your connection and try again.",
   invalid_upload: "Choose one ZIP archive to upload.",
   invalid_archive: "The file is not a valid ZIP archive.",
-  source_limit: "The archive exceeds the upload size limit."
+  source_limit: "The archive exceeds the upload size limit.",
+  analysis_not_found: "The analysis run is unavailable.",
+  analysis_not_complete: "Structural analysis has not completed for this run.",
+  snapshot_not_found: "The snapshot is unavailable.",
+  graph_not_found: "No dependency graph has been generated for this run.",
+  graph_not_complete: "Dependency graph generation has not completed.",
+  graph_in_progress: "Graph generation is already queued or running.",
+  traversal_depth_exceeded: "The traversal depth exceeds the server limit.",
+  node_not_found: "The graph node is unavailable in this run.",
+  edge_not_found: "The relationship is unavailable in this run.",
+  file_not_found: "The file is not part of this analysis run.",
+  symbol_not_found: "The symbol is not part of this analysis run.",
+  invalid_path: "The file path is invalid."
 };
 
-export function errorMessage(error: unknown) {
+/** The stable API error code of a failed request, or an empty string. */
+export function errorCode(error: unknown): string {
   const response = axios.isAxiosError(error) ? error.response : undefined;
-  const code = typeof response?.data?.code === "string" ? response.data.code : "";
+  return typeof response?.data?.code === "string" ? response.data.code : "";
+}
+
+export function errorMessage(error: unknown, overrides: Record<string, string> = {}) {
+  const response = axios.isAxiosError(error) ? error.response : undefined;
+  const code = errorCode(error);
+  if (overrides[code]) return overrides[code];
   if (codes[code]) return codes[code];
   switch (response?.status) {
     case 401: return "Sign-in failed. Check your email and password or sign in again.";
