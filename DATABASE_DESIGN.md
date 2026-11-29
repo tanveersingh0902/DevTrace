@@ -114,6 +114,8 @@ Downgrading to revision 0004 removes both new tables and the snapshot trigger fu
 | `project_memberships` | Project/user foreign keys form the primary key, role check, timestamps |
 | `repository_sources` | Project and creator FKs, name, description, source category, canonical URL, requested ref, lifecycle status, timestamps |
 | `repository_snapshots` | Repository FK, optional source revision, SHA-256 digest, storage reference, file count, byte count and creation time |
+| `jobs` | Project, repository, requester and retry-of FKs, kind, status, stage, ref or upload, idempotency key and request hash, attempts, fence, lease, cancellation, safe error, result snapshot and revision, times |
+| `job_attempts` | Job FK, attempt number, fence, worker ID, outcome, safe error, start and finish times |
 | `analysis_runs` | Project/source/requester IDs, status, commit SHA/content digest, analyzer version, counts, times, safe failure fields |
 | `analysis_jobs` | Unique run ID, state, attempts, lease owner/expiry, availability/start/finish/cancel/error fields |
 | `source_files` | Run ID, normalized path, language, digest, byte/line count, parse status/error; unique run+path |
@@ -134,6 +136,9 @@ erDiagram
   PROJECTS ||--o{ REPOSITORY_SOURCES : configures
   USERS ||--o{ REPOSITORY_SOURCES : registers
   REPOSITORY_SOURCES ||--o{ REPOSITORY_SNAPSHOTS : captures
+  REPOSITORY_SOURCES ||--o{ JOBS : imports
+  JOBS ||--o{ JOB_ATTEMPTS : records
+  JOBS }o--o| REPOSITORY_SNAPSHOTS : produces
   PROJECTS ||--o{ ANALYSIS_RUNS : has
   ANALYSIS_RUNS ||--|| ANALYSIS_JOBS : schedules
   ANALYSIS_RUNS ||--o{ SOURCE_FILES : inventories
@@ -201,3 +206,27 @@ counts and opaque UUID storage reference. Inventory and provenance are in a vers
 manifest. Existing immutable update triggers, foreign keys and per-repository digest
 uniqueness remain authoritative. Filesystem publication precedes database commit.
 [Consistency and recovery](docs/PHASE_3_MILESTONES.md#storage-consistency-and-recovery)
+
+## M4 persistence
+
+Revision `20261130_0006` widens `ck_repository_status` to REGISTERED, PENDING, FETCHING,
+READY and FAILED and adds `jobs` and `job_attempts`. Project and repository deletion
+cascade to both tables. A deleted snapshot sets `jobs.snapshot_id` to null.
+Requesters are RESTRICT references, like repository creators.
+
+| Constraint or index | Rule |
+| --- | --- |
+| `uq_jobs_active_repository` | Partial unique on `repository_id` where status is QUEUED or RUNNING |
+| `uq_jobs_idempotency` | Partial unique on `(requested_by, idempotency_key)` |
+| `ix_jobs_claimable` | `(available_at, created_at)` where QUEUED, used by SKIP LOCKED claims |
+| `ix_jobs_lease` | `lease_expires_at` where RUNNING, used by recovery |
+| `ix_jobs_project_created`, `ix_jobs_repository_created` | Newest-first keyset pagination |
+| `ck_job_lease` | RUNNING exactly when lease owner and expiry are present |
+| `ck_job_finished` | Terminal statuses exactly when `finished_at` is set |
+| `ck_job_source` | ZIP jobs need an upload and no ref. GitHub jobs take no upload |
+| `ck_job_attempts`, `ck_job_error`, `ck_job_revision`, `ck_job_idempotency` | Attempt bounds, safe error codes, 40-hex revisions, key format with request hash |
+| `uq_attempt_job_number`, `ck_attempt_finished` | One row per attempt. RUNNING exactly when unfinished |
+
+Downgrading to 0005 drops both tables and resets every repository status to REGISTERED,
+which 0005 requires. Repositories, snapshots and stored files are preserved.
+[Lifecycle and guarantees](docs/PHASE_3_MILESTONES.md#m4-durable-jobs-and-workers)

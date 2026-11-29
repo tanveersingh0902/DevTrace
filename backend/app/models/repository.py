@@ -14,6 +14,14 @@ class SourceType(StrEnum):
     ZIP_UPLOAD = "ZIP_UPLOAD"
 
 
+class RepositoryStatus(StrEnum):
+    REGISTERED = "REGISTERED"
+    PENDING = "PENDING"
+    FETCHING = "FETCHING"
+    READY = "READY"
+    FAILED = "FAILED"
+
+
 class Repository(Timestamps, Base):
     __tablename__ = "repository_sources"
 
@@ -30,7 +38,7 @@ class Repository(Timestamps, Base):
     __table_args__ = (
         CheckConstraint("name ~ '^[A-Za-z0-9][A-Za-z0-9 ._-]{0,119}$' AND name = btrim(name)", name="ck_repository_name"),
         CheckConstraint("(source_type = 'GITHUB' AND source_url IS NOT NULL AND source_url ~ '^https://github[.]com/[a-z0-9-]+/[a-z0-9._-]+$') OR (source_type = 'ZIP_UPLOAD' AND source_url IS NULL AND requested_ref IS NULL)", name="ck_repository_source"),
-        CheckConstraint("status = 'REGISTERED'", name="ck_repository_status"),
+        CheckConstraint("status IN ('REGISTERED','PENDING','FETCHING','READY','FAILED')", name="ck_repository_status"),
         Index("uq_repository_project_name", project_id, func.lower(name), unique=True),
         Index("ix_repository_project_id", project_id, id),
     )

@@ -36,3 +36,9 @@ def record_registration(session: Session, *, user_id: UUID, request_id: str | No
         target_id=user_id,
         request_id=request_id,
     ))
+
+
+def record_job_event(session: Session, event: str, actor_id: UUID | None, project_id: UUID,
+                     request_id: str | None, job_id: UUID) -> None:
+    session.add(AuditEvent(actor_id=actor_id, event_type=event, project_id=project_id,
+                           target_type="job", target_id=job_id, request_id=request_id))

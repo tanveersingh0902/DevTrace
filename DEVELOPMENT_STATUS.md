@@ -1,10 +1,37 @@
 # Development Status
 
+## Phase 3 Milestones 4–5 · Phase 3 implementation complete
+
+Implemented on `feature/phase-3-completion` from e1a35ff (PR #18). The audited baseline
+passed 208 backend and 18 frontend tests. M4 adds revision `20261130_0006`, durable jobs,
+the worker and reconciliation. M5 adds the browser intake UI. Hosted CI and manual
+browser acceptance are tracked separately and are **pending**.
+
+| Local Windows check | Observed result |
+| --- | --- |
+| Backend pytest with PostgreSQL (`backend/tests -ra`) | 237 passed, 0 skipped. 29 new job, worker, reconciliation and migration cases. Two warnings existed before this work: the Starlette TestClient deprecation and a deliberate duplicate ZIP name |
+| PostgreSQL-marked subset (`-m postgres`) | 84 passed |
+| Backend without `TEST_DATABASE_URL` | 163 passed, 74 skipped as designed |
+| Concurrency, fencing, retry, cancellation and recovery | SKIP LOCKED disjoint claims, 4-way concurrent submission with and without a shared idempotency key, stale-worker fencing at stage and publication, lease expiry, timeout and revoked access, all passing |
+| Frontend | `tsc -b` passed. Vitest 29 passed, 11 of them new. Production build passed |
+| Alembic CLI in a disposable schema | upgrade head, check, downgrade 20261129_0005, upgrade head and check passed. Pytest also round-trips to 0001, 0004 and 0005 |
+| End-to-end smoke | 23 of 23 checks passed with a real uvicorn API, separate `python -m app.workers` processes and a disposable schema. Covered ZIP upload and import, idempotent replay, outsider concealment, live GitHub octocat/Hello-World at commit 7fd1a60b01f91b314f59955a4e4d4e80d8edf11d, snapshot reuse for the pinned commit, a claiming process killed mid-job and recovered, two concurrent worker processes, cancellation, viewer denial and a reconcile dry run |
+| `git diff --check` | Passed |
+
+The E2E smoke found one defect, now fixed: recovered leases were requeued with failure
+backoff, which delayed recovery. Tightened tests found two more. A NULL-permissive
+idempotency CHECK constraint is fixed in revision 0006. A stale history read could
+restart polling of a settled job in the UI. That is fixed and has a regression test.
+
+Not performed: manual browser acceptance (no browser automation was used this session)
+and hosted CI. No Docker, Redis, Celery or RabbitMQ was used. The repository defines no
+lint or format command. [Acceptance checklist](docs/PHASE_3_MILESTONES.md#phase-3-acceptance-checklist) ·
+[Phase 4 handoff](docs/PHASE_3_MILESTONES.md#phase-4-handoff)
+
 ## Phase 3 Milestone 3
 
 Implemented on feature/repository-snapshots from M2 merge a15b59e. PR #16 passed
-hosted CI according to the milestone brief. M3 hosted CI and manual acceptance
-await review.
+hosted CI according to the milestone brief. M3 subsequently merged through PR #18.
 
 The audited baseline passed 175 backend and 18 frontend tests. M3 verification
 passed 208 backend tests with PostgreSQL enabled, including 33 new source tests.

@@ -2,8 +2,9 @@
 
 **Base path:** `/api/v1`
 **Format:** HTTPS JSON, UTF-8
-**Status:** Health, readiness, version metadata, authentication, projects, memberships
-and repository registration are implemented. Source import, analysis, graph and AI routes are planned.
+**Status:** Health, readiness, version metadata, authentication, projects, memberships,
+repository registration, staged uploads, snapshots and durable import jobs are implemented.
+Analysis, graph and AI routes are planned.
 
 ## Conventions
 
@@ -11,8 +12,8 @@ and repository registration are implemented. Source import, analysis, graph and 
 - Protected calls use `Authorization: Bearer <access-token>`.
 - Lists use opaque `cursor` and `limit` (default 50, maximum 100), returning `items` and
   `next_cursor`. Pass the returned cursor back unchanged.
-- Clients may send `X-Request-ID` and APIs return it. Idempotency keys are planned for
-  analysis creation. Retrying project creation can create a second project.
+- Clients may send `X-Request-ID` and APIs return it. Job submission and retry accept an
+  optional `Idempotency-Key`. Retrying project creation can create a second project.
 - Graph calls require bounded depth, filters, and node/edge limits; unbounded traversal is
   rejected.
 - Errors use problem-details fields: `type`, `title`, `status`, `detail`, `code`,
@@ -41,6 +42,13 @@ and repository registration are implemented. Source import, analysis, graph and 
 | `DELETE` | `/projects/{project_id}/members/{user_id}` | Admin | Remove member within role restrictions |
 | `GET`, `POST` | `/projects/{project_id}/repositories` | Viewer / Admin | List/register repository metadata |
 | `GET`, `PATCH`, `DELETE` | `/projects/{project_id}/repositories/{repository_id}` | Viewer / Admin / Admin | Read, edit or delete a registration |
+| `POST` | `/projects/{project_id}/repositories/{repository_id}/upload` | Admin | Stage a ZIP archive (multipart `file`) |
+| `GET` | `/projects/{project_id}/repositories/{repository_id}/snapshots[/{snapshot_id}]` | Viewer | List or read snapshot metadata |
+| `GET`, `POST` | `/projects/{project_id}/repositories/{repository_id}/jobs` | Viewer / Admin | Import history (newest first) or submit an import |
+| `GET` | `/projects/{project_id}/jobs` | Viewer | Project import jobs, optional `status` filter |
+| `GET` | `/projects/{project_id}/jobs/{job_id}` | Viewer | Job status, stage and attempts |
+| `POST` | `/projects/{project_id}/jobs/{job_id}/cancel` | Admin | Cancel now (`200`) or request it (`202`) |
+| `POST` | `/projects/{project_id}/jobs/{job_id}/retry` | Admin | Queue a new job from a failed or cancelled one |
 | `GET`, `POST` | `/projects/{project_id}/analysis-runs` | Viewer / Member | List/create queued run (`202`) |
 | `GET` | `/projects/{project_id}/analysis-runs/{run_id}` | Viewer | Run status/counts |
 | `POST` | `/projects/{project_id}/analysis-runs/{run_id}/cancel` | Member | Request cancellation (`202`) |
@@ -306,11 +314,45 @@ contract after Phase 1.
 
 POST /projects/{project_id}/repositories/{repository_id}/upload takes multipart
 field file, requires Owner/Admin and ZIP_UPLOAD, and returns 201 with upload_id,
-repository_id and status STAGED. Snapshot processing is an internal operator action
-until M4 scheduling. Oversize uploads return 413 and invalid framing 422.
+repository_id and status STAGED. Submit the receipt as a job to process it.
+Oversize uploads return 413 and invalid framing 422.
 
 GET /projects/{project_id}/repositories/{repository_id}/snapshots and its
 /{snapshot_id} item require membership and verify every parent identifier.
 Pagination uses UUID cursor and limit 1–100. Safe fields are id, repository_id,
 source_revision, content_digest, file_count, total_size and created_at.
 Unknown or mismatched identifiers return 404. Physical paths are excluded.
+
+## Durable import jobs
+
+POST `/repositories/{repository_id}/jobs` requires Owner or Admin. GitHub registrations
+accept `{"requested_ref": "..."}` (optional; defaults to the registered ref, otherwise
+the default branch). ZIP registrations require `{"upload_id": "<receipt>"}` and no ref.
+New jobs return 201. Idempotent replays return 200 with the original job.
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `GITHUB_IMPORT` or `ZIP_IMPORT` |
+| `status` | `QUEUED`, `RUNNING`, `SUCCEEDED`, `FAILED`, `CANCELLED` |
+| `stage` | Last stage the worker reported: `QUEUED`, `ACQUIRING`, `EXTRACTING`, `PUBLISHING`, `COMPLETE` |
+| `attempt_count`, `max_attempts`, `available_at` | Retry budget and the earliest next attempt |
+| `cancel_requested` | Cancellation is pending at the next checkpoint |
+| `error_code`, `error_retryable` | Stable safe code of the last failure |
+| `snapshot_id`, `resolved_revision` | Result snapshot and pinned GitHub commit |
+| `retry_of_id` | Job this one retries |
+| `attempts` (detail only) | `number`, `outcome`, `error_code`, `started_at`, `finished_at` |
+
+Lease owners and fencing tokens are internal and never returned. Lists are newest first
+with a job UUID cursor (default 20, maximum 100). Mismatched project, repository or job
+identifiers return 404. Clients should poll the detail resource with backoff and stop at
+a terminal status.
+
+| Status and code | Meaning |
+| --- | --- |
+| 409 `import_in_progress` | The repository already has a queued or running job |
+| 409 `upload_unavailable` | Receipt missing, consumed or scoped to another repository |
+| 409 `job_finished`, `job_not_retryable` | Cancel or retry does not apply in the current state |
+| 422 `idempotency_key_reused`, `invalid_idempotency_key`, `invalid_job` | Key or body conflict |
+| 429 `job_limit` | `JOB_MAX_ACTIVE_PER_PROJECT` reached |
+
+Execution is at least once with fenced, transactional publication. [Guarantees, retries and retention](docs/PHASE_3_MILESTONES.md#m4-durable-jobs-and-workers)

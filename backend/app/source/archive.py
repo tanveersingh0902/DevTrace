@@ -5,6 +5,7 @@ import stat
 import time
 import unicodedata
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -61,12 +62,16 @@ def safe_path(name: str, settings: Settings) -> str:
     return "/".join(parts)
 
 
-def extract(archive: Path, destination: Path, settings: Settings, github: bool = False) -> Inventory:
+def extract(archive: Path, destination: Path, settings: Settings, github: bool = False,
+            checkpoint: Callable[[], None] | None = None) -> Inventory:
+    """Validate and expand an archive. The optional checkpoint may raise to stop work early."""
     deadline = time.monotonic() + settings.source_processing_seconds
 
     def check_time():
         if time.monotonic() > deadline:
             reject("processing_timeout")
+        if checkpoint is not None:
+            checkpoint()
 
     framing(archive, settings)
     inventory, total = [], 0

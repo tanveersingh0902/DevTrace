@@ -108,7 +108,7 @@ def test_snapshot_and_repository_constraints(workspace, pg_engine, tmp_path):
         db.add(RepositorySnapshot(**data))
     with pytest.raises(IntegrityError), Session(pg_engine) as db, db.begin():
         db.execute(update(RepositorySnapshot).values(file_count=2))
-    for fields in [{"status": "READY"}, {"source_type": "OTHER"}, {"project_id": uuid4()}, {"created_by": uuid4()},
+    for fields in [{"status": "ARCHIVED"}, {"source_type": "OTHER"}, {"project_id": uuid4()}, {"created_by": uuid4()},
                    {"source_url": "https://github.com/o/r"}]:
         with pytest.raises(IntegrityError), Session(pg_engine) as db, db.begin():
             db.execute(update(Repository).where(Repository.id == rid).values(**fields))

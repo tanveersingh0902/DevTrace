@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from tempfile import gettempdir
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -63,6 +63,25 @@ class Settings(BaseSettings):
     source_max_expansion: int = Field(default=100, ge=1, le=1000)
     source_processing_seconds: float = Field(default=30, gt=0, le=120)
     source_temp_max_bytes: int = Field(default=160 * 1024 * 1024, ge=1, le=2 * 1024 * 1024 * 1024)
+
+    job_max_attempts: int = Field(default=3, ge=1, le=10)
+    job_max_active_per_project: int = Field(default=10, ge=1, le=1000)
+    job_lease_seconds: float = Field(default=60, ge=5, le=3600)
+    job_heartbeat_seconds: float = Field(default=15, gt=0, le=1800)
+    job_timeout_seconds: float = Field(default=300, ge=1, le=7200)
+    job_retry_base_seconds: float = Field(default=30, ge=0, le=3600)
+    job_retry_max_seconds: float = Field(default=900, ge=0, le=86400)
+    worker_poll_seconds: float = Field(default=2, gt=0, le=300)
+    upload_retention_hours: float = Field(default=24, gt=0, le=24 * 90)
+    storage_grace_hours: float = Field(default=1, ge=0, le=24 * 30)
+
+    @model_validator(mode="after")
+    def lease_timing(self):
+        if self.job_heartbeat_seconds * 2 > self.job_lease_seconds:
+            raise ValueError("JOB_HEARTBEAT_SECONDS must be at most half of JOB_LEASE_SECONDS.")
+        if self.job_retry_max_seconds < self.job_retry_base_seconds:
+            raise ValueError("JOB_RETRY_MAX_SECONDS must not be below JOB_RETRY_BASE_SECONDS.")
+        return self
 
     @field_validator("acquisition_temp_dir", "snapshot_storage_root")
     @classmethod

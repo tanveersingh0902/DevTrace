@@ -116,6 +116,8 @@ has service-layer resource membership enforcement.
 | Update project name or description | Yes | Yes | No | No |
 | List repositories or read repository details | Yes | Yes | Yes | Yes |
 | Register, update or delete repository metadata | Yes | Yes | No | No |
+| Upload ZIPs, submit, cancel or retry imports | Yes | Yes | No | No |
+| Read import jobs and snapshot metadata | Yes | Yes | Yes | Yes |
 | Add, change or remove MEMBER/VIEWER | Yes | Yes | No | No |
 | Add, promote, demote or remove ADMIN | Yes | No | No | No |
 | Assign, demote or remove OWNER through membership routes | No | No | No | No |
@@ -197,3 +199,24 @@ normalizes and inventories files, then publishes local storage and snapshot meta
 Public uploads stage bounded input for future scheduling. Project authorization is
 checked before acquisition and again under a write lock before publication.
 [Storage consistency and policy](docs/PHASE_3_MILESTONES.md#m3-source-snapshots)
+
+## M4 worker boundary
+
+The API only records intent. `JobStore` owns every job transition. The worker process
+claims with SKIP LOCKED, renews its lease from a thread, and calls `SnapshotProcessor`
+with stage, checkpoint and finalize hooks. The finalizer marks success inside the
+publication transaction under the project lock, guarded by the job fence. Workers share
+the API's models, services and settings, but import no HTTP code. They read and hash
+imported files and never execute them. [Guarantees](docs/PHASE_3_MILESTONES.md#execution-guarantees)
+
+```mermaid
+flowchart LR
+    UI["React intake"] -->|submit, poll, cancel| API["FastAPI jobs routes"]
+    API --> DB[("PostgreSQL jobs")]
+    W["Worker process"] -->|claim SKIP LOCKED, heartbeat| DB
+    W --> P["SnapshotProcessor"]
+    P --> S[("Private snapshot storage")]
+    P -->|fenced finalize| DB
+    R["Reconcile CLI"] --> S
+    R --> DB
+```
