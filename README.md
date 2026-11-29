@@ -209,6 +209,8 @@ Set-Location frontend
 npm.cmd run dev
 ```
 
+If sign-in reports that the API does not trust this page's address, the API's `CORS_ORIGINS` and the address Vite serves differ. Start Vite with both `DEVTRACE_TLS_*` variables so it serves `https://localhost:5173`, and check that the mkcert certificate has not expired.
+
 Open `https://localhost:5173`, then select a project and its **Repositories** tab. After an import, choose a snapshot under **Structural analysis and architecture explorer**, select **Analyze snapshot**, then **Generate graph** to open the explorer.
 
 ## Verification

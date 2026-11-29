@@ -33,7 +33,8 @@ function adapter(handler: Handler, calls: Call[] = []): AxiosAdapter {
     calls.push(call);
     // Phase 6: repository pages also list the repository's analysis runs.
     const [status, data] = call.url.endsWith("/analysis-runs") ? [200, empty] : handler(call);
-    const response = { data, status, statusText: "", headers: {}, config };
+    // The real API sets X-Request-ID on every response, including errors.
+    const response = { data, status, statusText: "", headers: { "x-request-id": "test" }, config };
     if (status >= 400) throw new AxiosError("HTTP error", undefined, config, undefined, response);
     return response;
   };

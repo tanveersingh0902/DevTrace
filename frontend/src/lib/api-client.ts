@@ -1,6 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import type { Credentials, Registration, User } from "./contracts";
-import { errorMessage } from "./errors";
+import { errorCode, errorMessage } from "./errors";
 
 const options = {
   baseURL: (import.meta.env.VITE_API_BASE_URL ?? window.location.origin) + "/api/v1",
@@ -69,6 +69,7 @@ function refresh(): Promise<string> {
       if (generation === epoch) {
         signal("out");
         clear(axios.isAxiosError(error) && error.response?.status === 401 ? "" :
+          errorCode(error) === "csrf_failed" || (axios.isAxiosError(error) && !error.response) ? errorMessage(error) :
           "Session restoration failed. Sign in again.");
       }
       throw error;
