@@ -89,6 +89,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             request_id_context.reset(token)
         response.headers["X-Request-ID"] = request_id
+        if "/ai/" in request.url.path:
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.exception_handler(HTTPException)

@@ -33,6 +33,14 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## Planned features and roadmap
 
+Phase 8 adds a grounded AI assistant (Explorer → **AI assistant**). It explains files,
+symbols, architecture, execution flows and potential change impact, and every claim cites
+verified lines of the pinned snapshot. It is disabled by default (`AI_PROVIDER=disabled`)
+and runs on the existing worker. Live-provider acceptance is **pending**: OpenAI currently
+returns HTTP 429 and Ollama is not installed. See [Phase 8 milestones](docs/PHASE_8_MILESTONES.md)
+for settings, the Windows smoke command, limits and the live acceptance steps. Provider keys belong only in
+the backend environment, never browser `VITE_` variables or committed files.
+
 Phase 4 merged through PR #21 (`e2be06d`) and Phase 5 through PR #23 (`a0791f0`), both with passing hosted CI. Phase 6 merged in PR #25 at `9968c94` with successful hosted CI (272 backend tests and 55 frontend tests). Phase 7 adds static execution-flow exploration. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md) [Public roadmap](ROADMAP.md) · [Verification history](DEVELOPMENT_STATUS.md)
 
 ## Stack and architecture

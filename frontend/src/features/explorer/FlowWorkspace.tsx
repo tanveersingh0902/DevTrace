@@ -9,6 +9,7 @@ import { ArrowLeft, ArrowRight, Ban, Info, Maximize2, Minimize2, Play, Repeat, R
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
+import { AskContext } from "@/features/ai/ContextButton";
 import { Badge } from "@/components/ui/badge";
 import { CodeBlock } from "@/components/CodeBlock";
 import { useCommands } from "@/app/shell/context";
@@ -187,6 +188,7 @@ function FlowExplorer({ base, limits }: { base: string; limits?: FlowLimits }) {
   const inspector = <div className="space-y-4">
     {detail.error && <ErrorState compact title="Relationship unavailable" description={detail.error} onRetry={detail.reload}/>}
     {edge ? <section aria-label="Relationship details" className="space-y-3">
+      <AskContext path={edge.path}/>
       <div><p className="eyebrow">{safeText(edge.kind, 20)} · {safeText(edge.resolution, 20)}</p>
         <p className="mt-1 break-all font-mono text-caption text-fg-subtle">{safeText(edge.path, 300)}:{edge.start_line + 1}:{edge.start_column + 1}</p></div>
       <CodeBlock code={safeText(edge.expression, 2000)} path={edge.path} label="Call expression"/>

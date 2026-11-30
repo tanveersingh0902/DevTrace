@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Ban, GitCommitHorizontal, Network, RotateCw, Waypoints, Workflow } from "lucide-react";
+import { Ban, GitCommitHorizontal, Network, RotateCw, Sparkles, Waypoints, Workflow } from "lucide-react";
 import { Select } from "@/components/ui/select";
+const AIWorkspace = lazy(() => import("@/features/ai/Workspace"));
 import { TabIndicator } from "@/components/motion";
 import { DescriptionList, RelativeTime, Stepper, type StepState } from "@/components/patterns/Primitives";
 import { usePageMeta, useShell } from "@/app/shell/context";
@@ -171,6 +172,7 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
   const p = project.id;
   const [query, setQuery] = useSearchParams();
   const flowView = query.get("view") === "flow";
+  const aiView = query.get("view") === "ai";
   const repository = useResource(useCallback(() => repositories.get(p, repositoryId), [p, repositoryId]));
   const [revision, setRevision] = useState(0);
   const run = usePolling<AnalysisRun>(runId + ":" + revision, signal => analysis.get(p, runId, signal),
@@ -187,7 +189,7 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
   const mismatch = data && data.repository_source_id !== repositoryId;
   const completed = data?.status === "completed" && !mismatch;
   const switchView = (flow: boolean) => {
-    if (flow === flowView) return;
+    if (!aiView && flow === flowView) return;
     if (flow) { setDependencyQuery(query.toString()); setQuery({ view: "flow" }); }
     else setQuery(new URLSearchParams(dependencyQuery));
   };
@@ -207,12 +209,15 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
       <div className="flex flex-wrap items-end gap-3">
         {completed && <nav aria-label="Explorer view" className="flex items-center gap-1 rounded-md border border-border bg-surface-1 p-1">
           {[{ flow: false, label: "Dependencies", icon: Waypoints }, { flow: true, label: "Execution flow", icon: Workflow }].map(item =>
-            <button key={item.label} type="button" aria-pressed={flowView === item.flow} onClick={() => switchView(item.flow)}
+            <button key={item.label} type="button" aria-pressed={!aiView && flowView === item.flow} onClick={() => switchView(item.flow)}
               className={cn("relative flex h-8 items-center gap-2 rounded-sm px-3 text-body-strong transition-colors duration-fast",
-                flowView === item.flow ? "bg-surface-3 text-fg" : "text-fg-muted hover:text-fg")}>
+                !aiView && flowView === item.flow ? "bg-surface-3 text-fg" : "text-fg-muted hover:text-fg")}>
               <item.icon className="size-4" aria-hidden/>{item.label}
-              {flowView === item.flow && <TabIndicator id="explorer-view" className="-bottom-1"/>}
+              {!aiView && flowView === item.flow && <TabIndicator id="explorer-view" className="-bottom-1"/>}
             </button>)}
+          <button type="button" aria-pressed={aiView} onClick={() => setQuery({ view: "ai" })}
+            className={cn("relative flex h-8 items-center gap-2 rounded-sm px-3 text-body-strong", aiView ? "bg-surface-3 text-fg" : "text-fg-muted hover:text-fg")}>
+            <Sparkles className="size-4" aria-hidden/>AI assistant{aiView && <TabIndicator id="explorer-view" className="-bottom-1"/>}</button>
         </nav>}
         <RunSwitcher projectId={p} repositoryId={repositoryId} runId={runId} status={data?.status}/>
       </div>
@@ -220,7 +225,9 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
     <div className="min-h-0 flex-1">
     {!data ? <LoadingState title="Loading analysis run" lines={6}/> : mismatch ?
       <ErrorState title="Analysis run unavailable" description="This run belongs to a different repository."/> :
-      data.status === "completed" ? (flowView ? <FlowWorkspace key={data.id} project={project} runId={data.id}/> :
+      data.status === "completed" ? (aiView ? <Suspense fallback={<LoadingState title="Opening assistant" lines={4}/>}>
+        <AIWorkspace key={p + data.id} projectId={p} runId={data.id} revision={data.source_revision ?? data.content_digest}/></Suspense> :
+        flowView ? <FlowWorkspace key={data.id} project={project} runId={data.id}/> :
           <GraphLifecycle key={data.id} project={project} run={data}/>) :
       <RunLifecycle project={project} run={data} refresh={() => setRevision(n => n + 1)} poll={run}/>}
     </div>

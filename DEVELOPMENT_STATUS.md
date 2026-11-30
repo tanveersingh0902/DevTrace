@@ -1,5 +1,19 @@
 # Development Status
 
+## Phase 8 — 8.1–8.7 implemented; live-provider acceptance pending
+
+Grounded AI is implemented end to end: snapshot-scoped graph/flow retrieval, validated
+citations, private persisted conversations with SSE/cancel/usage and rolling budgets,
+the Aurora AI workspace, architecture/file/symbol/flow/impact question types, and
+injection/redaction/isolation safeguards (migration `20261204_0010`). Automated tests use
+deterministic test providers only. Live acceptance is **pending**: OpenAI smoke still
+returns HTTP 429 and Ollama is not installed. Phase 8 is not released until that gate passes.
+[Design, acceptance table and live steps](docs/PHASE_8_MILESTONES.md).
+
+Verification (2026-11-30): backend 342 passed with PostgreSQL, no skips; lint and
+TypeScript/Vite build passed; Vitest 99 passed; Playwright 23 passed (1.2 min);
+`git diff --check` passed.
+
 ## Phase 7 · Static execution flows
 
 Implemented locally on `feature/execution-flow` from `a420f2c`. Not yet committed, pushed or reviewed, and hosted CI has not run. Revision `20261203_0009` adds independent flow jobs and immutable call-site results. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)

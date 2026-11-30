@@ -1,6 +1,16 @@
 import axios from "axios";
 
 const codes: Record<string, string> = {
+  ai_disabled: "AI is not configured. Ask an administrator to enable a real provider.",
+  ai_credentials_missing: "The AI provider credential is unavailable. Ask an administrator to configure it.",
+  ai_budget_exceeded: "The rolling 24-hour AI budget is exhausted. Try again after older reservations expire.",
+  ai_busy: "Another AI request is active. Wait or cancel it before asking again.",
+  ai_context_not_found: "The selected source does not belong to this analysis run.",
+  ai_history_limit: "This conversation has reached its question limit. Start a new conversation.",
+  ai_rate_limited: "Too many AI requests. Wait a minute before asking again.",
+  ai_conversation_limit: "You have reached the conversation limit for this project.",
+  ai_key_conflict: "This request was already submitted with different content. Send it again.",
+  ai_not_found: "The conversation is unavailable or private to another member.",
   membership_exists: "This user is already a member.",
   registration_conflict: "Registration could not be completed with this email.",
   repository_exists: "A repository with this name already exists in the project.",

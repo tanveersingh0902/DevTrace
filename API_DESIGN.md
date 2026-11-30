@@ -7,6 +7,12 @@ repository registration, staged uploads, snapshots, durable import jobs, structu
 analysis, dependency and execution-flow generation, and bounded explorer
 APIs are implemented. Grounded AI routes remain planned.
 
+Phase 8 AI endpoints (`/projects/{p}/ai/status`, `…/analysis-runs/{run}/ai/conversations`,
+`/projects/{p}/ai/conversations/{c}[/messages[/{m}[/cancel|/events]]]`) supersede the earlier
+non-streaming proposal below. Questions are queued (202) and answered by the worker. SSE streams
+only validated, persisted claims, and responses are `Cache-Control: no-store`.
+[Endpoint table, admission rules and codes](docs/PHASE_8_MILESTONES.md#84-api-backendappapiv1aipy-migration-20261204_0010)
+
 ## Conventions
 
 - JSON uses `snake_case`; IDs are UUID strings; dates are RFC 3339 UTC.

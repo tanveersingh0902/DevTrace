@@ -170,6 +170,8 @@ class Worker:
         """Poll for work until stopped. With drain, exit once no job is claimable."""
         stop = stop or threading.Event()
         processed = 0
+        from app.ai.worker import AIWorker
+        ai_worker = AIWorker(self.settings, self.sessions)
         while not stop.is_set():
             try:
                 self.store.recover_expired()
@@ -179,6 +181,11 @@ class Worker:
                 stop.wait(self.settings.worker_poll_seconds)
                 continue
             if claim is None:
+                if ai_worker.run_one():
+                    processed += 1
+                    if max_jobs is not None and processed >= max_jobs:
+                        break
+                    continue
                 if drain:
                     break
                 stop.wait(self.settings.worker_poll_seconds)
