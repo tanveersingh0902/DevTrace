@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ArrowRight, CircleAlert, Crosshair, Expand, Info, Lightbulb, TriangleAlert } from "lucide-react";
 import { CodeBlock } from "@/components/CodeBlock";
+import { AskContext } from "@/features/ai/ContextButton";
 import { CopyButton } from "@/components/patterns/Primitives";
 import { Select } from "@/components/ui/select";
 import type { Insight } from "./insights";
@@ -139,6 +140,8 @@ export function NodeInspector({ scope, node, canvasEdges, nodes, onSelectEdge, o
   const outgoing = canvasEdges.filter(edge => edge.source === node.id);
   const meta = node.metadata;
   return <div className="space-y-4" aria-label="Node inspector">
+    {(node.kind === "file" || node.kind === "module" || node.kind === "symbol") &&
+      <AskContext path={node.path} symbolId={node.kind === "symbol" ? node.id : undefined}/>}
     <div>
       <p className="eyebrow">{nodeKindLabel[node.kind]}</p>
       <h3 className="inspector-title">{safeText(node.label, 200)}</h3>

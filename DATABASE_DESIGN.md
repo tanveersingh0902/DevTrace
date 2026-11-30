@@ -3,6 +3,13 @@
 **Database:** PostgreSQL 15+
 **Access/migrations:** SQLAlchemy 2.x and Alembic
 
+Migration `20261204_0010` adds `ai_conversations` (project/run/creator scope, immutable by trigger;
+the run must be a succeeded structural job in that project) and `ai_messages` (question, selection,
+mode ∈ explain/architecture/flow/impact, status lifecycle, validated answer JSON, provider/model,
+reserved and reported tokens, worker fence and deadline). Triggers make questions and finished rows
+immutable and bind the session to the creator. A partial unique index allows one active message per
+conversation. Downgrade drops both tables and functions. [Phase 8](docs/PHASE_8_MILESTONES.md)
+
 The schema at revision `20261203_0009` includes identity, projects, repository sources, published snapshots, durable jobs (import, structural analysis, dependency graph), versioned structural analysis and immutable dependency graphs and execution flows.
 
 ## Milestone 1 schema

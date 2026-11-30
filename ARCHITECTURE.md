@@ -94,6 +94,14 @@ over PostgreSQL rather than exposing raw storage or unbounded traversals. [Graph
 
 ## AI grounding
 
+Phase 8 implements this as `app.ai`: `provider` (OpenAI/loopback Ollama JSON transport),
+`retrieval` (hash-verified, mode-aware lexical + graph/flow evidence), `grounding` (strict JSON,
+citation allow-list, sanitizing), `service` (private conversations, durable budget admission),
+`worker` (fenced, re-authorized generation inside the existing worker loop) and `security`
+(redaction, sensitive paths). Per-user/project 24-hour budgets are enforced in PostgreSQL. The
+per-process limiter remains an additional guard. Live-provider acceptance is pending (HTTP 429).
+[Design and results](docs/PHASE_8_MILESTONES.md)
+
 An internal `LLMProvider` interface normalizes completion requests/results: text, provider,
 model, provider request ID where available, usage, and finish reason. OpenAI, Anthropic,
 and Gemini adapters sit behind it. Provider selection is deployment configuration.

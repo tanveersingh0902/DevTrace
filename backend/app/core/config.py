@@ -3,6 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from tempfile import gettempdir
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -85,6 +86,21 @@ class Settings(BaseSettings):
     graph_max_traversal_depth: int = Field(default=10, ge=1, le=20)
     graph_max_neighborhood_size: int = Field(default=500, ge=10, le=5000)
     graph_max_scc_report: int = Field(default=100, ge=1, le=500)
+
+    ai_provider: Literal["disabled", "openai", "ollama"] = "disabled"
+    ai_model: str = Field(default="gpt-4o-mini", min_length=1, max_length=120,
+                          pattern=r"^[a-zA-Z0-9._:/-]+$")
+    openai_api_key: SecretStr | None = None
+    ai_timeout_seconds: float = Field(default=45, gt=0, le=120)
+    ai_max_retries: int = Field(default=1, ge=0, le=2)
+    ai_max_input_bytes: int = Field(default=24000, ge=256, le=64000)
+    ai_max_output_tokens: int = Field(default=1500, ge=32, le=4096)
+    ai_requests_per_minute: int = Field(default=10, ge=1, le=120)
+    ai_max_concurrent: int = Field(default=2, ge=1, le=8)
+    # Deliberately loopback-only; never accepts a URL supplied by repository content.
+    ai_ollama_port: int = Field(default=11434, ge=1024, le=65535)
+    ai_user_daily_tokens: int = Field(default=500000, ge=1000, le=10000000)
+    ai_project_daily_tokens: int = Field(default=2000000, ge=1000, le=50000000)
 
     @model_validator(mode="after")
     def lease_timing(self):

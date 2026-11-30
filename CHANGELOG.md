@@ -6,6 +6,17 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Added
 
+- Phase 8.1 internal AI foundation: provider-neutral OpenAI/local Ollama JSON adapters,
+  server-only settings, bounded I/O/retries/rates, response validation, cancellation
+  cleanup, automated transport tests and a real-provider smoke CLI. Disabled by default.
+  [Actual results and remaining gates](docs/PHASE_8_MILESTONES.md).
+- Phase 8.2–8.7 grounded assistant: snapshot-scoped graph/flow-aware retrieval; validated
+  citations with fact/inference/abstention; private persisted conversations with SSE,
+  cancellation, usage and rolling 24-hour budgets (`/ai/status`); Aurora AI workspace with
+  contextual questions and clickable citations; architecture, file/symbol, flow and impact
+  question types; prompt-injection, redaction and isolation regression tests (migration
+  `20261204_0010`). Live-provider acceptance pending: OpenAI HTTP 429, Ollama not installed.
+
 - **Project AURA 3–9 (Obsidian Aurora UI).** Full report, test results and limitations: [docs/ui-ux/AURA_3_9.md](docs/ui-ux/AURA_3_9.md).
   - App shell: collapsible navigation rail (`Ctrl/⌘ B`, persisted), route-derived breadcrumbs and page titles, skip link, focus moved to the page heading after navigation, mobile navigation sheet, account menu with copyable account ID.
   - `Ctrl/⌘ K` command palette (cmdk): pages, the first page of projects, the current project's repositories, explorer graph-node search through the existing search endpoint, theme, shortcuts and contextual explorer commands. Keyboard shortcuts dialog.
