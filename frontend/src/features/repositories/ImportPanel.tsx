@@ -1,10 +1,13 @@
-import { useRef, useState, type FormEvent } from "react";
-import { Upload } from "lucide-react";
+import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { FileArchive, Github, LoaderCircle, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/cn";
 import type { JobDetail, Repository, UploadReceipt } from "../../lib/contracts";
 import { errorMessage } from "../../lib/errors";
+import { safeText } from "../explorer/labels";
+import { FormError, fieldClass } from "../projects/ProjectForm";
 import { jobs, repositories } from "./api";
 import { bytes } from "./labels";
 
@@ -23,7 +26,9 @@ export function ImportPanel({ repository, disabled, queued }: {
   const [progress, setProgress] = useState<Progress>();
   const [receipt, setReceipt] = useState<UploadReceipt>();
   const [file, setFile] = useState<File>();
+  const [dragging, setDragging] = useState(false);
   const abort = useRef<AbortController>();
+  const inputId = useId();
 
   async function enqueue(body: { upload_id?: string; requested_ref?: string }) {
     key.current ??= crypto.randomUUID();
@@ -65,35 +70,61 @@ export function ImportPanel({ repository, disabled, queued }: {
     });
   }
 
+  function choose(next: File | undefined) { setFile(next); setReceipt(undefined); setError(""); }
+  const locked = disabled || busy || !!receipt;
+  function drop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setDragging(false);
+    if (locked) return;
+    const dropped = event.dataTransfer.files?.[0];
+    if (!dropped) return;
+    if (!/\.zip$/i.test(dropped.name)) return setError("Choose a ZIP archive.");
+    choose(dropped);
+  }
+
   const percent = progress && progress.total ? Math.min(100, Math.round(progress.loaded / progress.total * 100)) : 0;
   if (repository.source_type === "GITHUB") {
-    return <Card title="Import from GitHub" description={"Imports a pinned snapshot of " + repository.source_url + "."}>
-      <form className="import-form" onSubmit={github}>
-        <label>Branch, tag or commit <span className="muted">(optional)</span>
-          <Input name="requested_ref" maxLength={255} disabled={disabled || busy}
+    return <Card title="Import from GitHub" description={"Imports a pinned snapshot of " + safeText(repository.source_url, 200) + "."}>
+      <form className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={github}>
+        <label className={fieldClass}>Branch, tag or commit <span className="sr-only">(optional)</span>
+          <Input name="requested_ref" maxLength={255} disabled={disabled || busy} className="font-mono"
             placeholder={repository.requested_ref ?? "Repository default branch"}/></label>
-        <Button type="submit" disabled={disabled || busy}>{busy ? "Queuing…" : "Start import"}</Button>
+        <Button type="submit" disabled={disabled || busy}>{busy ? <LoaderCircle className="animate-spin" aria-hidden/> : <Github aria-hidden/>}
+          {busy ? "Queuing…" : "Start import"}</Button>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && <div className="mt-3"><FormError>{error}</FormError></div>}
     </Card>;
   }
   return <Card title="Upload a ZIP archive" description="The archive is staged, then validated and published by a worker.">
-    <form className="import-form" onSubmit={upload}>
-      <label>ZIP archive<input type="file" name="file" accept=".zip,application/zip" disabled={disabled || busy || !!receipt}
-        onChange={event => { setFile(event.target.files?.[0]); setReceipt(undefined); setError(""); }}/></label>
-      <div className="actions">
-        <Button type="submit" disabled={disabled || busy || !file}><Upload size={16}/>
+    <form className="space-y-4" onSubmit={upload}>
+      <label htmlFor={inputId} onDragOver={event => { event.preventDefault(); if (!locked) setDragging(true); }}
+        onDragLeave={() => setDragging(false)} onDrop={drop} className={cn(
+        "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-8 text-center transition-colors duration-fast " +
+        "focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
+        dragging ? "border-highlight bg-highlight-soft" : "border-border-strong bg-surface-2/40 hover:border-fg-subtle",
+        locked && "cursor-not-allowed opacity-60")}>
+        <span className="grid size-10 place-items-center rounded-lg border border-border bg-surface-1 text-brand-fg">
+          {file ? <FileArchive className="size-5" aria-hidden/> : <Upload className="size-5" aria-hidden/>}</span>
+        {file ? <span className="min-w-0"><span className="block truncate font-mono text-body text-fg">{safeText(file.name, 120)}</span>
+          <span className="text-small text-fg-subtle">{bytes(file.size)}</span></span>
+          : <span><span className="block text-body-strong text-fg">Drop a .zip archive here, or browse</span>
+            <span className="text-small text-fg-subtle">Archives are validated before publishing; nothing is executed.</span></span>}
+        <input id={inputId} type="file" name="file" accept=".zip,application/zip" disabled={locked} aria-label="ZIP archive" className="sr-only"
+          onChange={event => choose(event.target.files?.[0])}/>
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={disabled || busy || !file}>{busy ? <LoaderCircle className="animate-spin" aria-hidden/> : <Upload size={16} aria-hidden/>}
           {busy ? (receipt ? "Queuing…" : "Uploading…") : receipt ? "Queue import" : "Upload and import"}</Button>
-        {busy && !receipt && <Button variant="secondary" onClick={() => abort.current?.abort()}>Cancel upload</Button>}
+        {busy && !receipt && <Button variant="secondary" onClick={() => abort.current?.abort()}><X aria-hidden/>Cancel upload</Button>}
         {receipt && !busy && <Button variant="ghost" onClick={() => {
           setReceipt(undefined); setProgress(undefined); setFile(undefined); key.current = undefined;
         }}>Choose another file</Button>}
       </div>
     </form>
-    {progress && !receipt && <div className="mt-4" aria-live="polite">
+    {progress && !receipt && <div className="mt-4 space-y-1.5" aria-live="polite">
       <progress className="upload-progress" max={100} value={percent} aria-label="Upload progress"/>
-      <p className="muted text-sm">{bytes(progress.loaded)} of {bytes(progress.total)} uploaded ({percent}%)</p></div>}
-    {receipt && <p role="status">Upload received and staged. {busy ? "Queuing the import…" : "Queue the import to continue."}</p>}
-    {error && <p role="alert">{error}</p>}
+      <p className="text-small text-fg-muted">{bytes(progress.loaded)} of {bytes(progress.total)} uploaded ({percent}%)</p></div>}
+    {receipt && <p role="status" className="mt-4 text-body text-highlight-fg">Upload received and staged. {busy ? "Queuing the import…" : "Queue the import to continue."}</p>}
+    {error && <div className="mt-3"><FormError>{error}</FormError></div>}
   </Card>;
 }

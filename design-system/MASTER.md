@@ -8,7 +8,7 @@
 | | |
 | --- | --- |
 | Version | 1.0.0 (AURA 1, 2026-11-30) |
-| Status | **Adopted in the frontend (AURA 2, 2026-11-30).** Tokens, fonts, themes and primitives are live; page and shell redesigns follow in AURA 3+. Showcase: `/design-system` (dev builds). |
+| Status | **Adopted across the product (AURA 2–9, 2026-11-30).** Shell, pages, explorer workspace, motion, landing and auth follow this system; see [AURA 3–9 report](../docs/ui-ux/AURA_3_9.md). Showcase: `/design-system` (dev builds). |
 | Stack target | React 18.3 · Tailwind CSS 3.4 · shadcn/ui (Tailwind v3 registry) · Vite 5 |
 | Evidence | [AURA 0 audit](../docs/ui-ux/UI_AUDIT.md) · [contrast report](validation/contrast-report.md) · [dependency report](validation/dependency-compatibility.md) · [consistency report](validation/consistency-report.md) |
 

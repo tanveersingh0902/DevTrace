@@ -6,6 +6,25 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Added
 
+- **Project AURA 3–9 (Obsidian Aurora UI).** Full report, test results and limitations: [docs/ui-ux/AURA_3_9.md](docs/ui-ux/AURA_3_9.md).
+  - App shell: collapsible navigation rail (`Ctrl/⌘ B`, persisted), route-derived breadcrumbs and page titles, skip link, focus moved to the page heading after navigation, mobile navigation sheet, account menu with copyable account ID.
+  - `Ctrl/⌘ K` command palette (cmdk): pages, the first page of projects, the current project's repositories, explorer graph-node search through the existing search endpoint, theme, shortcuts and contextual explorer commands. Keyboard shortcuts dialog.
+  - Redesigned dashboard, project overview, members table, settings danger zone, repository list and detail (summary header with an "Open explorer" call to action), import dropzone, unified job stepper, relative times with absolute tooltips, copyable IDs, skeleton loading, empty and error states, Sonner success notifications.
+  - Accessible confirmation dialog (`lib/confirm.ts`) replacing every `window.confirm`.
+  - IDE explorer workspace (React Resizable Panels): resizable and collapsible controls, canvas, analysis and inspector panels with layouts persisted under `devtrace.ui.explorer.*`, editor-style tabs for inspected items, split analysis panel, focus mode, canvas context menus, scoped canvas shortcuts, stacked layout below 1024 px.
+  - Execution flow now uses the same workspace, node cards, legend, minimap and fullscreen as the dependency view, with an accessible relationship list instead of a long select; switching views restores the dependency view state.
+  - Recharts analytics with table equivalents, expandable findings and per-node insights derived deterministically from graph metrics (labelled "Not AI-generated"), Shiki syntax highlighting of relationship evidence and call expressions (rendered as React text, never HTML).
+  - Motion (`motion/react`, LazyMotion): section page transitions, sliding tab indicators, staggered lists, panel entry; everything honours `prefers-reduced-motion`.
+  - Public landing page (tagline "Understand your code. Trace every connection."), interactive product preview, feature bento grid and open-source section; branded split-screen sign-in and registration. Brand effects adapted from Magic UI (DotPattern, BorderBeam, Bento Grid) and Aceternity UI (Spotlight) as CSS-only copy-ins.
+  - Playwright browser suite (`npm run test:e2e`, 23 tests, desktop and mobile, axe WCAG 2.2 AA checks, console-error guard) against a fixture mock API (`scripts/mock-api.mjs`), `robots.txt`.
+
+### Changed
+
+- `/` shows the public landing page to signed-out visitors (signed-in visitors still go to `/dashboard`; protected routes still redirect to `/login`). All other routes, URL query keys, API calls and auth flows are unchanged.
+- "Sign out" moved into the account menu. Destructive and cancel actions confirm in a dialog instead of the browser prompt.
+- The signed-in application, landing page, command palette, charts and Shiki load as separate chunks; the first-paint bundle is 100.7 kB gzip (AURA 2: 143.4 kB).
+- New frontend dependencies: `cmdk`, `react-resizable-panels`, `recharts`, `shiki`, `motion`, `@radix-ui/react-context-menu`; dev: `@playwright/test`, `@axe-core/playwright`.
+
 - A separate `EXECUTION_FLOW` job builds immutable `flow-1` results from verified snapshots. The explorer shows inferred call sites, route handlers, recursive components, bounded paths and evidence. Migration `20261203_0009` adds flow storage. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
 
 - Phase 6 adds the interactive architecture explorer: repository-scoped analysis runs and submission, structural and graph job polling with cancel/retry by role, a lazy-loaded React Flow canvas with dagre layout, custom file/module/symbol/external/unresolved nodes, parallel-preserving directed edges with multiplicity, confidence, resolution and type-only styling, minimap, controls, fit view and fullscreen, debounced search, file tree, node/relationship/type-only filters, bounded neighborhood focus and expansion, node and relationship inspectors with one-based source lines and evidence, metrics, coupling and circular dependency highlighting, deep links and truncation notices. [Explorer contract](docs/PHASE_6_MILESTONES.md)

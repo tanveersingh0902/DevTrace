@@ -22,5 +22,7 @@ export default tseslint.config(
     files: ["**/*.test.{ts,tsx}", "src/test/**"],
     languageOptions: { globals: { ...globals.browser, ...globals.node, ...globals.vitest } }
   },
-  { files: ["*.config.{js,ts}", "scripts/**/*.{js,mjs}"], languageOptions: { globals: { ...globals.node } } }
+  { files: ["*.config.{js,ts}", "scripts/**/*.{js,mjs}", "e2e/**/*.ts"], languageOptions: { globals: { ...globals.node } } },
+  // Playwright fixtures call a function named use(); it is not a React hook.
+  { files: ["e2e/**/*.ts"], rules: { "react-hooks/rules-of-hooks": "off" } }
 );

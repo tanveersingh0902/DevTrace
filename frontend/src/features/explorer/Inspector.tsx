@@ -1,5 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { ArrowRight, Crosshair, Expand } from "lucide-react";
+import { ArrowRight, CircleAlert, Crosshair, Expand, Info, Lightbulb, TriangleAlert } from "lucide-react";
+import { CodeBlock } from "@/components/CodeBlock";
+import { CopyButton } from "@/components/patterns/Primitives";
+import { Select } from "@/components/ui/select";
+import type { Insight } from "./insights";
 import { Button } from "@/components/ui/button";
 import type {
   EdgeDetail, FileDetail, GraphEdge, GraphNode, GraphTraversalDirection, SymbolDetail
@@ -23,6 +27,31 @@ function Meta({ value }: { value: Record<string, unknown> | null }) {
   return <dl className="inspector-fields">{entries.map(([key, item]) => <Field key={key} label={safeText(key, 60)}>
     {typeof item === "number" ? fixed(item, Number.isInteger(item) ? 0 : 3) : safeText(typeof item === "object" ?
       JSON.stringify(item) : item, 300)}</Field>)}</dl>;
+}
+
+const INSIGHT_ICON = { high: CircleAlert, medium: TriangleAlert, info: Info } as const;
+const INSIGHT_CLASS = { high: "text-danger", medium: "text-warning", info: "text-highlight-fg" } as const;
+
+/** Derived, deterministic observations about the node (see insights.ts). Labelled so nobody mistakes them for AI output. */
+function Insights({ insights, activeCycle, onHighlightCycle }: {
+  insights: Insight[]; activeCycle?: number; onHighlightCycle?: (index: number | undefined) => void
+}) {
+  if (!insights.length) return null;
+  return <div className="inspector-section" aria-label="Insights">
+    <h4 className="flex items-center gap-1.5"><Lightbulb className="size-3.5" aria-hidden/>Insights</h4>
+    <ul className="space-y-2">{insights.map(insight => {
+      const Icon = INSIGHT_ICON[insight.severity];
+      return <li key={insight.id} className="flex gap-2 rounded-md border border-border bg-surface-2/50 px-2.5 py-2">
+        <Icon className={"mt-0.5 size-3.5 shrink-0 " + INSIGHT_CLASS[insight.severity]} aria-hidden/>
+        <div className="min-w-0 space-y-0.5"><p className="text-small font-medium text-fg">{insight.title}</p>
+          <p className="text-caption text-fg-muted">{insight.detail}</p>
+          {insight.cycleIndex !== undefined && onHighlightCycle && <Button size="sm" variant="link" className="text-caption"
+            onClick={() => onHighlightCycle(activeCycle === insight.cycleIndex ? undefined : insight.cycleIndex)}>
+            {activeCycle === insight.cycleIndex ? "Remove cycle highlight" : "Show cycle on canvas"}</Button>}</div>
+      </li>;
+    })}</ul>
+    <p className="mt-2 text-caption text-fg-subtle">Computed from this run's graph metrics. Not AI-generated.</p>
+  </div>;
 }
 
 function Candidates({ value }: { value: Record<string, unknown> | null }) {
@@ -93,10 +122,11 @@ function SymbolFacts({ detail }: { detail: SymbolDetail }) {
   </>;
 }
 
-export function NodeInspector({ scope, node, canvasEdges, nodes, onSelectEdge, onFocus, onExpand }: {
+export function NodeInspector({ scope, node, canvasEdges, nodes, onSelectEdge, onFocus, onExpand, insights = [], activeCycle, onHighlightCycle }: {
   scope: Scope; node: GraphNode; canvasEdges: GraphEdge[]; nodes: Map<string, GraphNode>;
   onSelectEdge: (id: string) => void; onFocus: (direction: GraphTraversalDirection, depth: number) => void;
-  onExpand: (direction: GraphTraversalDirection) => void
+  onExpand: (direction: GraphTraversalDirection) => void; insights?: Insight[]; activeCycle?: number;
+  onHighlightCycle?: (index: number | undefined) => void
 }) {
   const [direction, setDirection] = useState<GraphTraversalDirection>("both");
   const [depth, setDepth] = useState(1);
@@ -119,8 +149,9 @@ export function NodeInspector({ scope, node, canvasEdges, nodes, onSelectEdge, o
       {node.symbol_kind && <Field label="Symbol kind">{safeText(node.symbol_kind, 40)}</Field>}
       {node.language && <Field label="Language">{safeText(node.language, 40)}</Field>}
       <Field label="Fan-in / fan-out">{node.fan_in} / {node.fan_out}</Field>
-      <Field label="Stable ID"><span className="uuid">{safeText(node.id, 80)}</span></Field>
+      <Field label="Stable ID"><span className="flex items-start gap-1"><span className="uuid mt-0 min-w-0">{safeText(node.id, 80)}</span><CopyButton value={node.id} label="Copy node ID"/></span></Field>
     </dl>
+    <Insights insights={insights} activeCycle={activeCycle} onHighlightCycle={onHighlightCycle}/>
     <Meta value={meta}/>
     <Candidates value={meta}/>
     {node.kind === "unresolved" && <p className="notice-warn">This reference could not be resolved to one file in the snapshot.
@@ -128,11 +159,11 @@ export function NodeInspector({ scope, node, canvasEdges, nodes, onSelectEdge, o
     <div className="inspector-section">
       <h4>Explore neighborhood</h4>
       <div className="grid grid-cols-2 gap-2">
-        <label>Direction<select value={direction} onChange={e => setDirection(e.target.value as GraphTraversalDirection)}>
+        <label className="grid gap-1.5 text-small font-medium text-fg">Direction<Select size="sm" value={direction} onChange={e => setDirection(e.target.value as GraphTraversalDirection)}>
           <option value="both">Incoming and outgoing</option><option value="in">Incoming only</option>
-          <option value="out">Outgoing only</option></select></label>
-        <label>Depth<select value={depth} onChange={e => setDepth(Number(e.target.value))}>
-          {Array.from({ length: 10 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+          <option value="out">Outgoing only</option></Select></label>
+        <label className="grid gap-1.5 text-small font-medium text-fg">Depth<Select size="sm" value={depth} onChange={e => setDepth(Number(e.target.value))}>
+          {Array.from({ length: 10 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}</Select></label>
       </div>
       <div className="actions mt-2">
         <Button variant="secondary" onClick={() => onFocus(direction, depth)}><Crosshair size={15}/>Focus</Button>
@@ -180,7 +211,7 @@ function EdgeFacts({ detail, onSelectNode }: { detail: EdgeDetail; onSelectNode:
       <Field label="Target path"><span className="font-mono break-all">{safeText(target.path, 300)}</span></Field>
     </dl>
     {edge.evidence && <div className="inspector-section"><h4>Evidence</h4>
-      <pre className="evidence">{safeText(edge.evidence, 2000)}</pre></div>}
+      <CodeBlock code={safeText(edge.evidence, 2000)} path={source.path} label="Evidence"/></div>}
     <Meta value={edge.metadata}/>
     <Candidates value={edge.metadata}/>
   </>;
@@ -191,7 +222,7 @@ export function EdgeInspector({ scope, edgeId, onSelectNode }: { scope: Scope; e
   return <div className="space-y-4" aria-label="Relationship inspector">
     <div><p className="eyebrow">Relationship</p>
       <h3 className="inspector-title">{detail.data ? edgeKindLabel[detail.data.edge.kind] : "Loading relationship"}</h3>
-      <p className="uuid">{safeText(edgeId, 80)}</p></div>
+      <p className="flex items-start gap-1"><span className="uuid mt-0 min-w-0">{safeText(edgeId, 80)}</span><CopyButton value={edgeId} label="Copy relationship ID"/></p></div>
     {detail.error ? <p role="alert">{detail.error}</p> : detail.data ? <EdgeFacts detail={detail.data} onSelectNode={onSelectNode}/> :
       <p className="muted text-sm">Loading relationship details…</p>}
     <p className="muted text-xs">{STATIC_NOTE}</p>

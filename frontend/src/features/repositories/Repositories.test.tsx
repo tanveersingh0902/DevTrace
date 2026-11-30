@@ -4,6 +4,7 @@ import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from "
 import { auth, authClient, apiClient } from "../../lib/api-client";
 import { AppRoutes } from "../../app/AppRoutes";
 import { polling } from "./useJobPolling";
+import { answerConfirm } from "../../test/confirm";
 
 const pid = "aaaaaaaa-aaaa-4aaa-baaa-aaaaaaaaaaaa";
 const rid = "cccccccc-cccc-4ccc-bccc-cccccccccccc";
@@ -184,18 +185,17 @@ it("cancels a running import after confirmation", async () => {
   display(item);
   await screen.findByRole("list", { name: "Import progress" });
   expect(screen.queryByRole("heading", { name: "Import from GitHub" })).toBeNull();
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   click("Cancel import");
+  await answerConfirm(false);
   expect(calls.some(c => c.method === "post")).toBe(false);
   await waitFor(() => expect(screen.getByRole("button", { name: "Cancel import" })).toBeEnabled());
-  confirm.mockReturnValue(true);
   click("Cancel import");
+  await answerConfirm(true);
   expect(await screen.findByText("Import cancelled.")).toBeInTheDocument();
   expect(calls.find(c => c.method === "post")!.url).toBe(base + "/jobs/" + jid + "/cancel");
   const settledPolls = calls.length;
   await new Promise(resolve => setTimeout(resolve, 60));
   expect(calls.length - settledPolls).toBeLessThan(5); // A stale history read does not restart polling.
-  confirm.mockRestore();
 });
 
 it("retries a failed import and explains the stored failure", async () => {

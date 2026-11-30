@@ -1,6 +1,6 @@
 # Project AURA: UI/UX Transformation Roadmap
 
-**Status:** AURA 0, 1 and 2 complete (2026-11-30) · **Design system:** [`design-system/MASTER.md`](../../design-system/MASTER.md) · **Evidence:** [UI_AUDIT.md](UI_AUDIT.md), [`baseline/`](baseline/), [AURA_2_FOUNDATION.md](AURA_2_FOUNDATION.md)
+**Status:** AURA 0–9 delivered (2026-11-30); release readiness and open items in [AURA_3_9.md](AURA_3_9.md) · **Design system:** [`design-system/MASTER.md`](../../design-system/MASTER.md) · **Evidence:** [UI_AUDIT.md](UI_AUDIT.md), [`baseline/`](baseline/), [AURA_2_FOUNDATION.md](AURA_2_FOUNDATION.md), [AURA_3_9.md](AURA_3_9.md)
 
 AURA turns DevTrace's working but unstyled frontend into a premium, consistent, accessible product without changing what the product does. The design language is **Obsidian Aurora**: graphite surfaces, violet as the brand accent, cyan for live highlights, Geist for UI and JetBrains Mono for code.
 
@@ -152,6 +152,11 @@ Original plan:
 - Commit the screenshot harness under `frontend/scripts/` (or `.local/`) so every phase re-captures `baseline/` comparisons.
 
 **Exit:** all 13 baseline states re-captured in Obsidian Aurora; F-01 fixed; no hex colours in features (except graph renderers pending AURA 6); tests green with zero copy changes.
+
+### AURA 3–9 ✅
+Delivered 2026-11-30 in one pass. The execution order followed the request (3 shell · 4 pages · 5 workspaces · 6 graphs/analytics/Shiki · 7 motion · 8 landing/auth · 9 verification), which reorders the original plan below (for example Recharts in 6, Motion in 7). Report, measured results, deviations and blockers: [AURA_3_9.md](AURA_3_9.md).
+
+Original plan (kept for reference):
 
 ### AURA 3: App shell and navigation
 - New shell: left rail (Projects, current project sections, Repositories) with a top bar (breadcrumbs, account menu via `DropdownMenu`), and a collapsible rail on mobile (U-05, U-06).

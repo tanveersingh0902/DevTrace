@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { AxiosError, type AxiosAdapter } from "axios";
 import { auth, authClient, apiClient } from "../lib/api-client";
 import { AppRoutes } from "./AppRoutes";
+import { answerConfirm, signOut } from "../test/confirm";
 
 const uid = "aaaaaaaa-aaaa-4aaa-baaa-aaaaaaaaaaaa";
 const other = "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
@@ -36,10 +37,18 @@ beforeEach(async () => {
   await auth.logout();
 });
 
-it("renders the DevTrace application shell and protects the dashboard", async () => {
+it("shows the public landing page at / and protects the dashboard", async () => {
   display("/");
-  expect(screen.getByRole("link", { name: /^devtrace$/i })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: /Understand your code\.\s*Trace every connection\./ })).toBeInTheDocument();
+  expect(screen.getAllByRole("link", { name: /^devtrace$/i })[0]).toHaveAttribute("href", "/");
+  expect(screen.getAllByRole("link", { name: "Get started" })[0]).toHaveAttribute("href", "/register");
+  expect(screen.queryByText("No projects yet")).toBeNull();
+});
+
+it("redirects signed-out visitors from the dashboard to sign-in", async () => {
+  display("/dashboard");
   expect(await screen.findByRole("heading", { name: "Sign in to DevTrace" })).toBeInTheDocument();
+  expect(screen.getAllByRole("link", { name: /^devtrace$/i }).length).toBeGreaterThan(0);
   expect(screen.queryByText("No projects yet")).toBeNull();
 });
 
@@ -73,7 +82,7 @@ it("shows a generic login failure then returns to the intended project and signs
   expect(await screen.findByRole("alert")).toHaveTextContent("Sign-in failed");
   valid = true; click("Sign in");
   expect(await screen.findByRole("heading", { name: "Test project" })).toBeInTheDocument();
-  click("Sign out");
+  await signOut();
   expect(await screen.findByRole("heading", { name: "Sign in to DevTrace" })).toBeInTheDocument();
 });
 
@@ -116,13 +125,12 @@ it("saves owner settings and requires confirmation before deletion", async () =>
   await screen.findByLabelText("Project name");
   fill("Project name", "New title"); click("Save changes");
   await screen.findByRole("heading", { name: "New title" });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   click("Delete project");
+  await answerConfirm(false);
   expect(handler.mock.calls.some(([,method]) => method === "delete")).toBe(false);
-  confirm.mockReturnValue(true); click("Delete project");
+  click("Delete project"); await answerConfirm(true);
   await screen.findByText("No projects yet");
   expect(handler.mock.calls.some(([,method]) => method === "delete")).toBe(true);
-  confirm.mockRestore();
 });
 
 it("adds, changes and removes regular memberships using only their user IDs", async () => {
@@ -142,10 +150,8 @@ it("adds, changes and removes regular memberships using only their user IDs", as
   fireEvent.change(screen.getByLabelText("Role for " + other), { target: { value: "MEMBER" } });
   await screen.findByText("Role updated.");
   await screen.findByText(other);
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-  click("Remove"); await screen.findByText("Member removed.");
+  click("Remove"); await answerConfirm(true); await screen.findByText("Member removed.");
   expect(role).toBeNull();
-  confirm.mockRestore();
 });
 
 it.each(["VIEWER","MEMBER","ADMIN","OWNER"])("enforces %s membership controls", async role => {
@@ -162,11 +168,9 @@ it.each(["VIEWER","MEMBER","ADMIN","OWNER"])("enforces %s membership controls", 
   expect(!!screen.queryByRole("button",{name:"Add member"})).toBe(["OWNER","ADMIN"].includes(role));
   expect(!!screen.queryByRole("button",{name:"Transfer ownership"})).toBe(role === "OWNER");
   if (role === "OWNER") {
-    const confirm = vi.spyOn(window,"confirm").mockReturnValue(false);
-    click("Transfer ownership"); expect(changed).toBe(false);
-    confirm.mockReturnValue(true); click("Transfer ownership");
+    click("Transfer ownership"); await answerConfirm(false); expect(changed).toBe(false);
+    click("Transfer ownership"); await answerConfirm(true);
     await waitFor(() => expect(changed).toBe(true));
     expect(await screen.findByText("Ownership transferred. Your role is now ADMIN.")).toBeInTheDocument();
-    confirm.mockRestore();
   }
 });

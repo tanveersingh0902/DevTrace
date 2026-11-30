@@ -5,6 +5,10 @@ import { configure } from "@testing-library/react";
 // on a cold Windows run. Queries still resolve as soon as the element appears.
 configure({ asyncUtilTimeout: 3000 });
 
+// The signed-in app is a lazy chunk (AURA 9 bundle budget). Transforming it cold can exceed the query timeout in the
+// first test of a file, so it is warmed once per file; React.lazy then resolves from the module cache.
+beforeAll(async () => { await import("../app/SignedInApp"); }, 60_000);
+
 // jsdom lacks the layout APIs React Flow measures with. These shims report fixed sizes so nodes render.
 class ResizeObserverShim {
   constructor(private callback: ResizeObserverCallback) {}

@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Info, LoaderCircle, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Info, LoaderCircle, MousePointerClick, TriangleAlert, X } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/cn";
+import { useHotkeys } from "@/lib/hotkeys";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, LoadingState } from "../../components/PageState";
 import type {
@@ -14,7 +18,16 @@ import { GraphCanvas, type Highlight } from "./GraphCanvas";
 import { EdgeInspector, NodeInspector } from "./Inspector";
 import { nodeKindLabel, safeText } from "./labels";
 import { MetricsPanel } from "./MetricsPanel";
-import { FileTree, FilterPanel, SearchPanel } from "./Sidebar";
+import { FileTree, FilterPanel, SEARCH_INPUT_ID, SearchPanel } from "./Sidebar";
+import { FindingList } from "./Findings";
+import { IdeLayout } from "./IdeLayout";
+import { nodeInsights, runFindings } from "./insights";
+// Recharts loads only when the Analytics tab opens.
+const Analytics = lazy(() => import("./Analytics"));
+
+type OpenTab = { key: string; label: string; kind?: GraphNodeKind };
+const MAX_TABS = 6;
+const KIND_DOT: Record<GraphNodeKind, string> = { file: "bg-graph-file", module: "bg-graph-module", symbol: "bg-graph-symbol", external: "bg-graph-external", unresolved: "bg-graph-unresolved" };
 import { useRequest } from "./useRequest";
 
 const DEFAULT_MAX_NODES = 200;
@@ -207,65 +220,140 @@ export function Workspace({ projectId, runId }: { projectId: string; runId: stri
   const resetQuery: ProjectionQuery = { depth: 1, direction: "both", kinds: DEFAULT_NODE_KINDS, edgeKinds: EDGE_KINDS,
     excludeTypeOnly: false, maxNodes: DEFAULT_MAX_NODES, maxEdges: DEFAULT_MAX_EDGES };
 
+  // Recently inspected entities, like editor tabs (session only; the URL still holds the one selection).
+  const [openTabs, setOpenTabs] = useState<OpenTab[]>([]);
+  const activeKey = selectedNode ? "node:" + selectedNode : selectedEdge ? "edge:" + selectedEdge : undefined;
+  useEffect(() => {
+    if (!activeKey) return;
+    const node = selectedNode ? nodeIndex.get(selectedNode) : undefined;
+    const label = selectedNode ? safeText(node?.label ?? "Node " + selectedNode.slice(0, 8), 40) : "Relationship";
+    setOpenTabs(previous => previous.some(item => item.key === activeKey)
+      ? previous.map(item => item.key === activeKey && item.label !== label ? { ...item, label, kind: node?.kind } : item)
+      : [...previous, { key: activeKey, label, kind: node?.kind }].slice(-MAX_TABS));
+  }, [activeKey, nodeIndex, selectedNode]);
+  const openTab = (key: string) => key.startsWith("node:") ? select({ node: key.slice(5) }) : select({ edge: key.slice(5) });
+  const closeTab = (key: string) => {
+    const rest = openTabs.filter(item => item.key !== key);
+    setOpenTabs(rest);
+    if (key === activeKey) { const next = rest.at(-1); if (next) openTab(next.key); else select({}); }
+  };
+
+  const findings = useMemo(() => runFindings(graphSummary, cycles.data, { nodes: merged.nodes, edges: merged.edges, truncated: view?.truncated }),
+    [graphSummary, cycles.data, merged, view?.truncated]);
+  const insights = useMemo(() => selected ? nodeInsights(selected, graphSummary, cycles.data) : [], [selected, graphSummary, cycles.data]);
+  const [analysisTab, setAnalysisTab] = useState("findings");
+  const focusNode = useCallback((id: string) => focus(id), [focus]);
+  const expandNode = useCallback((id: string, direction: GraphTraversalDirection) => {
+    const node = nodeIndex.get(id);
+    if (node) { select({ node: id }); void expand(node, direction); }
+  }, [nodeIndex, select]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Ctrl/⌘ F inside the explorer focuses node search instead of the browser's find bar.
+  const root = useRef<HTMLDivElement>(null);
+  useHotkeys([{ key: "f", mod: true, inInputs: true, handler: () => document.getElementById(SEARCH_INPUT_ID)?.focus() }], root);
+
   let canvas;
   if (!view) {
     canvas = projection.error ? <ErrorState title="Graph view unavailable" description={projection.error}
       onRetry={query.center && projection.code === "node_not_found" ? () => navigate(resetQuery, {}) : projection.reload}/> :
-      <LoadingState title="Loading dependency graph"/>;
+      <LoadingState title="Loading dependency graph" className="h-full"><div className="graph-frame grid h-full min-h-64 place-items-center">
+        <div className="flex gap-6 opacity-60">{[0, 1, 2].map(i => <Skeleton key={i} className="h-14 w-40"/>)}</div></div></LoadingState>;
   } else if (!merged.nodes.length) {
     canvas = <EmptyState title="No nodes match this view" description="Widen the node or relationship filters, or return to the overview."
       action={<Button variant="secondary" onClick={() => navigate(resetQuery, {})}>Reset view</Button>}/>;
   } else {
     canvas = <GraphCanvas nodes={merged.nodes} edges={merged.edges} selectedNode={selectedNode} selectedEdge={selectedEdge}
-      center={query.center} cycle={highlight} onSelectNode={selectNode} onSelectEdge={selectEdge}/>;
+      center={query.center} cycle={highlight} onSelectNode={selectNode} onSelectEdge={selectEdge}
+      onFocusNode={focusNode} onExpandNode={expandNode}/>;
   }
 
-  return <div className="explorer-grid">
-    <aside className="explorer-side" aria-label="Explorer controls">
-      <SearchPanel scope={scope} onPick={node => pick(node.id)}/>
-      <FilterPanel query={query} caps={caps} onChange={next => navigate(next, { node: selectedNode, edge: selectedEdge })}/>
-      <FileTree scope={scope} visible={visibleFiles} selected={selected?.kind === "file" ? selected.path : undefined} onPick={pickFile}/>
-    </aside>
-    <section className="explorer-main" aria-label="Dependency graph">
-      <p className="notice-info"><Info size={15} aria-hidden/>Static dependency view: relationships come from import and export
-        declarations in source text. They are not runtime calls or execution order.</p>
-      <div className="view-bar" aria-live="polite">
-        <span>{query.center ? <>Neighborhood of <strong>{safeText(centerLabel, 80)}</strong> · depth {limits?.depth ?? query.depth} ·{" "}
-          {query.direction === "both" ? "incoming and outgoing" : query.direction === "in" ? "incoming" : "outgoing"}</> : "Overview"}
-          {" · "}{merged.nodes.length} nodes · {merged.edges.length} relationships</span>
-        {query.center && <Button variant="ghost" onClick={() => navigate({ ...query, center: undefined, kinds: DEFAULT_NODE_KINDS }, { node: selectedNode })}>
-          Back to overview</Button>}
-        {projection.loading && view && <span className="inline-flex items-center gap-1 text-highlight-fg">
-          <LoaderCircle size={14} className="animate-spin" aria-hidden/>Updating…</span>}
-      </div>
-      {view?.truncated && <p className="notice-warn" role="note"><TriangleAlert size={15} aria-hidden/>
-        <span>Bounded view: showing {view.nodes.length} of {view.summary.node_count} nodes and {view.edges.length} of{" "}
-        {view.summary.edge_count} relationships (limits: {limits?.max_nodes} nodes, {limits?.max_edges} edges
-        {limits?.depth ? ", depth " + limits.depth : ""}{limits?.kinds ? "; kinds " + limits.kinds.map(k => nodeKindLabel[k]).join(", ") : ""}).
-        Narrow the filters or focus on a node to see more.</span></p>}
-      {projection.error && view && <p role="alert">Could not update the view: {projection.error}</p>}
-      {note && <p role="status">{note}</p>}
-      {canvas}
-    </section>
-    <aside className="explorer-inspector" aria-label="Details">
-      <div className="tabs mb-4" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "inspect"} className={tab === "inspect" ? "active" : ""}
-          onClick={() => setTab("inspect")}>Inspector</button>
-        <button type="button" role="tab" aria-selected={tab === "metrics"} className={tab === "metrics" ? "active" : ""}
-          onClick={() => setTab("metrics")}>Metrics & cycles</button>
-      </div>
-      <div role="tabpanel">
-        {tab === "metrics" ? (graphSummary ? <MetricsPanel summary={graphSummary} cycles={cycles.data} cyclesError={cycles.error}
+  const status = <div className="view-bar" aria-live="polite">
+    <span>{query.center ? <>Neighborhood of <strong>{safeText(centerLabel, 80)}</strong> · depth {limits?.depth ?? query.depth} ·{" "}
+      {query.direction === "both" ? "incoming and outgoing" : query.direction === "in" ? "incoming" : "outgoing"}</> : "Overview"}
+      {" · "}{merged.nodes.length} nodes · {merged.edges.length} relationships</span>
+    {query.center && <Button size="sm" variant="ghost" onClick={() => navigate({ ...query, center: undefined, kinds: DEFAULT_NODE_KINDS }, { node: selectedNode })}>
+      <ArrowLeft aria-hidden/>Back to overview</Button>}
+    {projection.loading && view && <span className="inline-flex items-center gap-1 text-highlight-fg">
+      <LoaderCircle size={14} className="animate-spin" aria-hidden/>Updating…</span>}
+  </div>;
+
+  const center = <div className="flex h-full min-h-0 flex-col gap-2">
+    <p className="notice-info"><Info size={15} aria-hidden/>Static dependency view: relationships come from import and export
+      declarations in source text. They are not runtime calls or execution order.</p>
+    {view?.truncated && <p className="notice-warn" role="note"><TriangleAlert size={15} aria-hidden/>
+      <span>Bounded view: showing {view.nodes.length} of {view.summary.node_count} nodes and {view.edges.length} of{" "}
+      {view.summary.edge_count} relationships (limits: {limits?.max_nodes} nodes, {limits?.max_edges} edges
+      {limits?.depth ? ", depth " + limits.depth : ""}{limits?.kinds ? "; kinds " + limits.kinds.map(k => nodeKindLabel[k]).join(", ") : ""}).
+      Narrow the filters or focus on a node to see more.</span></p>}
+    {projection.error && view && <p role="alert" className="text-body text-danger">Could not update the view: {projection.error}</p>}
+    {note && <p role="status" className="notice-info text-highlight-fg">{note}</p>}
+    <div className="min-h-0 flex-1">{canvas}</div>
+  </div>;
+
+  const inspector = <div className="space-y-3">
+    {openTabs.length > 0 && <div aria-label="Open items" role="group" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+      {openTabs.map(item => <div key={item.key} className={cn("group/tab flex h-7 shrink-0 items-center rounded-md border text-small transition-colors duration-fast",
+        item.key === activeKey ? "border-brand/40 bg-brand-soft text-fg" : "border-border bg-surface-2 text-fg-muted hover:text-fg")}>
+        <button type="button" aria-current={item.key === activeKey || undefined} onClick={() => openTab(item.key)}
+          aria-label={"Open " + item.label} className="flex h-full max-w-40 items-center gap-1.5 truncate pl-2 pr-1" title={item.label}>
+          <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", item.kind ? KIND_DOT[item.kind] : "bg-fg-subtle")}/>
+          <span className="truncate">{item.label}</span></button>
+        <button type="button" onClick={() => closeTab(item.key)} aria-label={"Close " + item.label}
+          className="mr-0.5 grid size-5 place-items-center rounded-sm text-fg-subtle opacity-70 hover:bg-surface-3 hover:text-fg group-hover/tab:opacity-100">
+          <X className="size-3" aria-hidden/></button>
+      </div>)}
+    </div>}
+    <Tabs value={tab} onValueChange={value => setTab(value as "inspect" | "metrics")}>
+      <TabsList variant="segmented" className="w-full">
+        <TabsTrigger variant="segmented" value="inspect" className="flex-1">Inspector</TabsTrigger>
+        <TabsTrigger variant="segmented" value="metrics" className="flex-1">Metrics & cycles</TabsTrigger>
+      </TabsList>
+      <TabsContent value="metrics" className="mt-3">
+        {graphSummary ? <MetricsPanel summary={graphSummary} cycles={cycles.data} cyclesError={cycles.error}
           reloadCycles={cycles.reload} activeCycle={activeCycle} onHighlightCycle={setActiveCycle} onFocusCycle={focusCycle}
-          onPickNode={pick}/> : summary.error ? <p role="alert">{summary.error}</p> : <p className="muted text-sm">Loading metrics…</p>)
-          : selected ? <NodeInspector key={selected.id} scope={scope} node={selected} canvasEdges={merged.edges} nodes={nodeIndex}
+          onPickNode={pick}/> : summary.error ? <p role="alert" className="text-body text-danger">{summary.error}</p> :
+          <LoadingState title="Loading metrics" lines={4}/>}
+      </TabsContent>
+      <TabsContent value="inspect" className="mt-3">
+        {selected ? <NodeInspector key={selected.id} scope={scope} node={selected} canvasEdges={merged.edges} nodes={nodeIndex}
+            insights={insights} activeCycle={activeCycle} onHighlightCycle={setActiveCycle}
             onSelectEdge={selectEdge} onFocus={(direction, depth) => focus(selected.id, direction, depth)}
             onExpand={direction => void expand(selected, direction)}/>
-          : selectedNode ? <div className="space-y-3"><p className="text-sm">The selected node is not in the current view.</p>
+          : selectedNode ? <div className="space-y-3"><p className="text-body">The selected node is not in the current view.</p>
             <Button variant="secondary" onClick={() => focus(selectedNode)}>Focus on it</Button></div>
           : selectedEdge ? <EdgeInspector key={selectedEdge} scope={scope} edgeId={selectedEdge} onSelectNode={pick}/>
-          : <p className="muted text-sm">Select a node or relationship in the graph, search results or file tree to inspect it.</p>}
-      </div>
-    </aside>
+          : <EmptyState compact icon={<MousePointerClick className="size-5" aria-hidden/>} title="Nothing selected"
+            description="Select a node or relationship in the graph, search results or file tree to inspect it. Right-click a node for more actions."/>}
+      </TabsContent>
+    </Tabs>
+  </div>;
+
+  const analysis = <Tabs value={analysisTab} onValueChange={setAnalysisTab}>
+    <TabsList variant="segmented">
+      <TabsTrigger variant="segmented" value="findings">Findings{findings.length ? " (" + findings.length + ")" : ""}</TabsTrigger>
+      <TabsTrigger variant="segmented" value="analytics">Analytics</TabsTrigger>
+    </TabsList>
+    <TabsContent value="findings" className="mt-3">
+      <p className="mb-2 text-caption text-fg-subtle">Derived from this run's graph metrics and the current view. Not AI-generated.</p>
+      <FindingList findings={findings} activeCycle={activeCycle} onHighlightCycle={setActiveCycle}
+        onFocusNodes={ids => pick(ids[0])} emptyText="No findings for this run."/>
+    </TabsContent>
+    <TabsContent value="analytics" className="mt-3">
+      {graphSummary ? <Suspense fallback={<LoadingState title="Loading charts" lines={4}/>}>
+        <Analytics summary={graphSummary} nodes={merged.nodes}/></Suspense> : <LoadingState title="Loading metrics" lines={4}/>}
+    </TabsContent>
+  </Tabs>;
+
+  const controls = <div className="space-y-5">
+    <SearchPanel scope={scope} onPick={node => pick(node.id)}/>
+    <FilterPanel query={query} caps={caps} onChange={next => navigate(next, { node: selectedNode, edge: selectedEdge })}/>
+    <FileTree scope={scope} visible={visibleFiles} selected={selected?.kind === "file" ? selected.path : undefined} onPick={pickFile}/>
+  </div>;
+
+  return <div ref={root} className="h-full">
+    <IdeLayout id="dependencies" status={status} center={center}
+      left={{ title: "Explorer", label: "Explorer controls", content: controls }}
+      right={{ title: "Details", content: inspector }}
+      bottom={{ title: "Analysis", label: "Analysis panel", content: analysis }}/>
   </div>;
 }
