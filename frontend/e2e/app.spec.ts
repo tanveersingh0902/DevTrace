@@ -25,17 +25,38 @@ test.describe("signed-in shell and pages", () => {
     await page.goto("/projects/" + pid);
     await signedIn(page);
     await page.getByRole("heading", { level: 1, name: "Atlas platform" }).waitFor();
+    // Hold the palette's repository response until after typing to exercise late cmdk items.
+    let releaseRepositories!: () => void;
+    const repositoriesReady = new Promise<void>(resolve => { releaseRepositories = resolve; });
+    await page.route(`**/projects/${pid}/repositories?*`, async route => {
+      await repositoriesReady;
+      await route.continue();
+    });
     await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await expect(palette).toBeVisible();
-    await page.keyboard.type("atlas-web");
-    await expect(palette.getByRole("option", { name: /atlas-web/ })).toBeVisible();
-    await page.keyboard.press("Enter");
+    const input = palette.getByRole("combobox");
+    await expect(input).toBeFocused();
+    await input.fill("atlas-web");
+    releaseRepositories();
+    const repository = palette.getByRole("option", { name: /atlas-web/ });
+    await expect(repository).toBeVisible();
+    await expect(repository).toHaveAttribute("aria-selected", "true");
+    await input.press("Enter");
     await expect(page).toHaveURL(new RegExp("/repositories/" + rid + "$"));
+    await expect(palette).toHaveCount(0);
+    const origin = page.getByRole("button", { name: /Search or jump to/ });
+    await origin.focus();
     await page.keyboard.press("Control+k");
-    await expect(palette).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(palette).toBeHidden();
+    await expect(input).toBeFocused();
+    await input.press("Escape");
+    await expect(palette).toHaveCount(0);
+    await expect(origin).toBeFocused();
+    await origin.press("Control+k");
+    await expect(input).toBeFocused();
+    await input.press("Control+k");
+    await expect(palette).toHaveCount(0);
+    await expect(origin).toBeFocused();
   });
 
   test("navigation rail collapses with Ctrl+B and the preference survives a reload", async ({ page }) => {
