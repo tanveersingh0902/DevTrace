@@ -26,6 +26,17 @@ def check(name, status, detail, **data):
     return dict(name=name, status=status, detail=detail, **data)
 
 
+def database_target(url: str) -> str:
+    """Host, port and database name only. User, password and query parameters are never reported."""
+    from sqlalchemy.engine import make_url
+    try:
+        parsed = make_url(url)
+    except Exception:  # noqa: BLE001 - e.g. a libpq keyword string; never echo it, it may hold a password
+        return "unparseable DATABASE_URL"
+    port = f":{parsed.port}" if parsed.port else ""
+    return f"{parsed.host or 'local socket'}{port}/{parsed.database or ''}"
+
+
 def settings_check():
     from app.core.config import Settings
     try:
@@ -44,7 +55,7 @@ def settings_check():
         warnings.append("METRICS_TOKEN is not set (/metrics disabled)")
     summary = dict(app_env=settings.app_env, cors_origins=settings.cors_origins, log_level=settings.log_level,
                    ai_provider=settings.ai_provider, jwt_secret_configured=settings.jwt_signing_secret is not None,
-                   database=settings.database_url.split("@")[-1].split("?")[0])
+                   database=database_target(settings.database_url))
     return settings, check("configuration", "warn" if warnings else "pass",
                            "; ".join(warnings) or "Settings are valid", settings=summary)
 
