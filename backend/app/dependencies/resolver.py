@@ -31,6 +31,8 @@ from __future__ import annotations
 import hashlib
 import json
 import posixpath
+import sys
+from functools import lru_cache
 from collections import defaultdict
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -583,6 +585,9 @@ def resolve_specifier(specifier: str, source_path: str, ctx: ResolverContext) ->
     Never fabricates resolved relationships. Ambiguous candidates return AMBIGUOUS
     with resolved_path=None; missing targets return UNRESOLVED.
     """
+    if is_python_path(source_path):
+        return resolve_python_module(specifier, source_path, ctx)
+
     if not specifier:
         return Resolution(
             kind=ResolutionKind.UNRESOLVED,
@@ -625,6 +630,115 @@ def resolve_specifier(specifier: str, source_path: str, ctx: ResolverContext) ->
         ),
         is_builtin=is_builtin,
     )
+
+
+# ---------------------------------------------------------------------------
+# Python module resolution (Phase 9.1). Static only: no sys.path, site-packages or imports.
+# ---------------------------------------------------------------------------
+
+PYTHON_SUFFIXES = (".py", ".pyi")
+PYTHON_STDLIB: frozenset[str] = frozenset(sys.stdlib_module_names)
+
+
+def is_python_path(path: str) -> bool:
+    return path.endswith(PYTHON_SUFFIXES)
+
+
+def _python_candidates(module_path: str, package_only: bool = False) -> list[str]:
+    """CPython FileFinder order: a regular package wins over a same-named module; .py over .pyi."""
+    stem = module_path.strip("/")
+    package = [f"{stem}/__init__.py", f"{stem}/__init__.pyi"] if stem else ["__init__.py", "__init__.pyi"]
+    return package if package_only else package + [f"{stem}.py", f"{stem}.pyi"]
+
+
+def _first_python_match(module_path: str, files: frozenset[str], package_only: bool = False) -> str | None:
+    return next((c for c in _python_candidates(module_path, package_only) if c in files), None)
+
+
+@lru_cache(maxsize=8)
+def _python_module_index(files: frozenset[str]) -> dict[str, tuple[str, ...]]:
+    """Map every trailing module path ('core/x', 'app/core/x') to the source roots that provide it."""
+    index: dict[str, set[str]] = defaultdict(set)
+    for path in files:
+        if not is_python_path(path):
+            continue
+        stem = path.rsplit(".", 1)[0]
+        if stem.endswith("/__init__") or stem == "__init__":
+            stem = stem[: -len("__init__")].rstrip("/")
+        parts = stem.split("/") if stem else []
+        for i in range(len(parts)):
+            index["/".join(parts[i:])].add("/".join(parts[:i]))
+    return {key: tuple(sorted(roots)) for key, roots in index.items()}
+
+
+def resolve_python_module(specifier: str, source_path: str, ctx: ResolverContext) -> Resolution:
+    """Resolve an absolute or relative Python module name against analysed repository files."""
+    def result(kind, confidence, evidence, resolved=None, **extra):
+        return Resolution(kind=kind, specifier=specifier, source_path=source_path, resolved_path=resolved,
+                          confidence=confidence, evidence=evidence, **extra)
+
+    dots = len(specifier) - len(specifier.lstrip("."))
+    rest = specifier[dots:]
+    if (not dots and not rest) or (rest and not all(part.isidentifier() for part in rest.split("."))):
+        return result(ResolutionKind.UNRESOLVED, Confidence.NONE, f"invalid Python module name '{specifier}'")
+    module_path = rest.replace(".", "/")
+    files = ctx.file_paths
+
+    if dots:
+        base = posixpath.dirname(source_path)
+        for _ in range(dots - 1):
+            if not base:
+                return result(ResolutionKind.UNRESOLVED, Confidence.NONE,
+                              f"relative import '{specifier}' goes beyond the repository root")
+            base = posixpath.dirname(base)
+        target = posixpath.join(base, module_path) if module_path else base
+        match = _first_python_match(target, files, package_only=not module_path)
+        if match:
+            return result(ResolutionKind.RESOLVED, Confidence.HIGH, f"relative module '{specifier}' -> {match}", match)
+        return result(ResolutionKind.UNRESOLVED, Confidence.NONE,
+                      f"relative module '{specifier}' has no matching file"
+                      + (" (namespace package without __init__.py)" if not module_path else ""))
+
+    roots = _python_module_index(files).get(module_path, ())
+    # Conventional roots are exact; any other root is inferred from repository layout.
+    for root, where in (("", "repository root"), ("src", "src layout")):
+        if root in roots:
+            match = _first_python_match(posixpath.join(root, module_path), files)
+            return result(ResolutionKind.RESOLVED, Confidence.HIGH, f"module '{rest}' from {where} -> {match}", match)
+    if roots:
+        enclosing = [r for r in roots if source_path.startswith(r + "/")]
+        if len(enclosing) == 1 or len(roots) == 1:
+            root = enclosing[0] if enclosing else roots[0]
+            match = _first_python_match(posixpath.join(root, module_path), files)
+            reason = "contains the importing file" if enclosing else "is the only candidate"
+            return result(ResolutionKind.RESOLVED, Confidence.MEDIUM,
+                          f"module '{rest}' from inferred source root '{root}/' ({reason}) -> {match}", match)
+        candidates = tuple(_first_python_match(posixpath.join(r, module_path), files) for r in roots[:10])
+        return result(ResolutionKind.AMBIGUOUS, Confidence.LOW,
+                      f"module '{rest}' exists under {len(roots)} possible source roots", candidates=candidates)
+
+    top = rest.split(".")[0]
+    if top in PYTHON_STDLIB:
+        return result(ResolutionKind.EXTERNAL, Confidence.HIGH, f"Python standard library module '{top}'",
+                      external_package=top, is_builtin=True)
+    if top in _python_module_index(files):
+        return result(ResolutionKind.UNRESOLVED, Confidence.NONE,
+                      f"local package '{top}' exists but '{rest}' was not found in it")
+    return result(ResolutionKind.EXTERNAL, Confidence.MEDIUM,
+                  f"'{top}' is not in the repository; classified as a third-party distribution",
+                  external_package=top)
+
+
+def resolve_python_import(specifier: str, name: str | None, source_path: str, ctx: ResolverContext) -> Resolution:
+    """`from pkg import name`: `name` is a submodule when such a file exists, else a package attribute."""
+    if name and name != "*" and name.isidentifier():
+        sub = specifier + name if specifier.endswith(".") else f"{specifier}.{name}"
+        submodule = resolve_python_module(sub, source_path, ctx)
+        if submodule.kind == ResolutionKind.RESOLVED:
+            return Resolution(kind=submodule.kind, specifier=specifier, source_path=source_path,
+                              resolved_path=submodule.resolved_path, confidence=submodule.confidence,
+                              evidence=f"imported name '{name}' is a submodule; {submodule.evidence}")
+    return resolve_python_module(specifier, source_path, ctx)
 
 
 def detect_type_only_in_source(source_bytes: bytes, start_byte: int, end_byte: int) -> bool:
@@ -701,6 +815,8 @@ def resolve_structural_entries(
     ) -> tuple[bool, str | None, str]:
         if kind_str == "type_only":
             return True, None, "structural entry marked type_only"
+        if is_python_path(entry.get("path", "")):
+            return False, None, ""  # TYPE_CHECKING and .pyi imports arrive already marked type_only
 
         body = source_bodies.get(entry.get("path", ""))
         if body is not None:
@@ -744,7 +860,8 @@ def resolve_structural_entries(
 
         if category == "import" and specifier is not None:
             import_kind = _classify_import_kind(kind_str)
-            resolution = resolve_specifier(specifier, path, ctx)
+            resolution = (resolve_python_import(specifier, original, path, ctx) if is_python_path(path)
+                          else resolve_specifier(specifier, path, ctx))
 
             lookup = original or name
             is_type_only, target_sid, type_note = _infer_type_only(

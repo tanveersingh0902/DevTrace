@@ -6,6 +6,27 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ### Added
 
+- **Phase 9 (Project ATLAS).** Python analysis (structure, imports, dependency graph, static calls,
+  FastAPI/Flask/Django routes) behind version-pinned language profiles (`structural-2`, `depgraph-2`,
+  `flow-2`; earlier versions stay reproducible); Python resolution confidence, re-export following and
+  per-language resolution-quality metrics; `python -m app.bench` and an opt-in PostgreSQL benchmark;
+  `reconcile --verify` restore check; structured access/job logs, token-protected `/metrics`,
+  `python -m app.diagnostics`; production configuration refusal (`APP_ENV=production`); route-wide
+  security sweep; CI adds Ruff, pip-audit, npm audit, ESLint, Alembic round trip and Playwright; CodeQL
+  and Dependabot; `docs/DEPLOYMENT.md`. Migration `20261205_0011` (statement-level seal guards).
+  [Results, benchmarks and release blockers](docs/PHASE_9_MILESTONES.md).
+
+### Changed
+
+- Graph construction is linear (was O(E²): 78 s → 0.5 s at 200 files); structural, graph and flow
+  output is published with batched `COPY` (2,000-file jobs: 144/134/39 s → 59/24/18 s).
+- Recharts replaced by dependency-free bars (Analytics chunk 118 kB → 2.6 kB gzip).
+- Toolchain: Vite 5 → 8, Vitest 2 → 5, `@vitejs/plugin-react` 4 → 6, pytest 9 (clears all npm and
+  pip-audit advisories); CI uses Node 22. New runtime dependency `tree-sitter-python==0.25.0`.
+- AI questions are interleaved with analysis jobs instead of waiting for an empty queue.
+
+### Added (Phase 8)
+
 - Phase 8.1 internal AI foundation: provider-neutral OpenAI/local Ollama JSON adapters,
   server-only settings, bounded I/O/retries/rates, response validation, cancellation
   cleanup, automated transport tests and a real-provider smoke CLI. Disabled by default.

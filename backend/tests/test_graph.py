@@ -367,7 +367,7 @@ def test_end_to_end_snapshot_to_dependency_graph_and_explorer(env, analyzed_run)
     assert sub.status_code == 202, sub.text
     gjob = sub.json()
     assert gjob["status"] == "queued"
-    assert gjob["version"] == "depgraph-1"
+    assert gjob["version"] == "depgraph-2"
 
     # Idempotent replay returns 200 with same job ID; different key hits 409 in progress
     replay = env.api.post(graph_url, headers=env.headers["MEMBER"] | {"Idempotency-Key": "dep-1"})
@@ -405,7 +405,7 @@ def test_end_to_end_snapshot_to_dependency_graph_and_explorer(env, analyzed_run)
     proj_res = env.api.get(graph_url, headers=env.headers["VIEWER"])
     assert proj_res.status_code == 200, proj_res.text
     proj = proj_res.json()
-    assert proj["version"] == "depgraph-1"
+    assert proj["version"] == "depgraph-2"
     assert proj["summary"]["has_circular_dependencies"] is True
     assert proj["summary"]["circular_dependency_count"] == 1
     assert proj["limits"]["max_nodes"] == 200

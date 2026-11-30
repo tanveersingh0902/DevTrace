@@ -2,8 +2,9 @@ import "@testing-library/jest-dom/vitest";
 import { configure } from "@testing-library/react";
 
 // The first explorer test also loads the lazy React Flow chunk, which can exceed the 1 s default
-// on a cold Windows run. Queries still resolve as soon as the element appears.
-configure({ asyncUtilTimeout: 3000 });
+// on a cold Windows run, and Vitest 5 runs more jsdom files in parallel than Vitest 2 did. Queries
+// still resolve as soon as the element appears; only a genuinely missing element waits this long.
+configure({ asyncUtilTimeout: 8000 });
 
 // The signed-in app is a lazy chunk (AURA 9 bundle budget). Transforming it cold can exceed the query timeout in the
 // first test of a file, so it is warmed once per file; React.lazy then resolves from the module cache.

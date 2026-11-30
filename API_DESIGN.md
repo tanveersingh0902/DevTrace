@@ -5,7 +5,13 @@
 **Status:** Health, readiness, version metadata, authentication, projects, memberships,
 repository registration, staged uploads, snapshots, durable import jobs, structural
 analysis, dependency and execution-flow generation, and bounded explorer
-APIs are implemented. Grounded AI routes remain planned.
+APIs are implemented. Grounded AI routes are implemented (Phase 8, below).
+
+Phase 9 adds no new public API routes and changes no response shapes. New analysis runs report
+`analyzer_version: "structural-2"`, graphs `depgraph-2` (adds `metrics.resolution_quality`) and flows
+`flow-2`; file and graph `language` may now be `python`, and flow route nodes include `framework`.
+`GET /metrics` (outside `/api/v1`, not in OpenAPI) is an operator endpoint: 404 unless `METRICS_TOKEN`
+is configured, then `Authorization: Bearer <token>`. [Phase 9](docs/PHASE_9_MILESTONES.md)
 
 Phase 8 AI endpoints (`/projects/{p}/ai/status`, `…/analysis-runs/{run}/ai/conversations`,
 `/projects/{p}/ai/conversations/{c}[/messages[/{m}[/cancel|/events]]]`) supersede the earlier

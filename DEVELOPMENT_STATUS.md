@@ -1,5 +1,14 @@
 # Development Status
 
+## Phase 9 — Project ATLAS implemented locally; release blockers open
+
+Python language support, relationship confidence, performance (linear graph build, `COPY`
+publication, statement-level seal guards), reliability (AI fairness, restore verification and a
+backup/restore drill), observability (`/metrics`, diagnostics, structured logs), a security sweep,
+toolchain upgrades with clean dependency audits, a deployment guide and CI/CD workflows. Real-backend
+browser acceptance passed. Open: live AI provider, first hosted CI/CodeQL run, production host
+verification and owner review. [Phase 9 report](docs/PHASE_9_MILESTONES.md)
+
 ## Phase 8 — 8.1–8.7 implemented; live-provider acceptance pending
 
 Grounded AI is implemented end to end: snapshot-scoped graph/flow retrieval, validated

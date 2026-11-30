@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApplicationError
-from app.dependencies.graph import GraphLimits, _node_id
+from app.dependencies.graph import _node_id
 from app.dependencies.processor import GRAPH_VERSION, graph_configuration
 from app.flows.engine import VERSION as FLOW_VERSION
 from app.models import ExecutionFlow, Job

@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
+import { isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Command } from "cmdk";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -103,6 +103,8 @@ export default function CommandPalette() {
   const navigate = useNavigate();
   const location = useLocation();
   const [search, setSearch] = useState("");
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const pendingAction = useRef<(() => void) | null>(null);
   const open = palette.open;
   const explorerMatch = EXPLORER.exec(location.pathname);
   const scope = useMemo(() => explorerMatch && location.search.indexOf("view=flow") < 0
@@ -115,9 +117,8 @@ export default function CommandPalette() {
   useEffect(() => { if (!open) setSearch(""); }, [open]);
 
   function run(action: () => void) {
+    pendingAction.current = action;
     palette.setOpen(false);
-    // Let the dialog close (and restore focus) before the action moves focus elsewhere.
-    setTimeout(action, 0);
   }
   const contextual = useMemo(() => {
     const groups = new Map<string, ShellCommand[]>();
@@ -131,11 +132,24 @@ export default function CommandPalette() {
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={overlayClass}/>
       <DialogPrimitive.Content aria-describedby={undefined} data-slot="command-palette"
+        onOpenAutoFocus={() => {
+          returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }}
+        onCloseAutoFocus={event => {
+          // There is no Radix Trigger for the global shortcut. Restore its actual origin,
+          // then run actions only once the exit animation and focus trap have finished.
+          event.preventDefault();
+          if (returnFocus.current?.isConnected) returnFocus.current.focus();
+          const action = pendingAction.current;
+          pendingAction.current = null;
+          action?.();
+        }}
         className="fixed left-1/2 top-[12vh] z-modal w-[calc(100vw-2rem)] max-w-[640px] -translate-x-1/2 overflow-hidden rounded-xl border
           border-border-strong bg-surface-2 text-fg shadow-lg duration-base ease-emphasized data-[state=open]:animate-in data-[state=closed]:animate-out
           data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-[0.98] data-[state=open]:slide-in-from-top-2">
         <DialogPrimitive.Title className="sr-only">Command palette</DialogPrimitive.Title>
-        <Command label="Command palette" loop className="flex max-h-[min(60vh,520px)] flex-col">
+        {/* cmdk's Ctrl+K Vim binding prevents the global palette toggle from receiving the key. */}
+        <Command label="Command palette" loop vimBindings={false} className="flex max-h-[min(60vh,520px)] flex-col">
           <div className="flex items-center gap-3 border-b border-border px-4">
             <Search className="size-4 shrink-0 text-fg-subtle" aria-hidden/>
             <Command.Input value={search} onValueChange={setSearch} maxLength={200}

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 from typing import AsyncIterator
@@ -18,9 +19,11 @@ from app.core.config import Settings, get_settings
 from app.core.database import database
 from app.core.errors import ApplicationError
 from app.core.logging import configure_logging
+from app.core.observability import http_metrics
 from app.core.request_id import request_id_context
 
 logger = logging.getLogger(__name__)
+access_logger = logging.getLogger("app.access")
 
 
 def problem_response(
@@ -80,12 +83,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         token = request_id_context.set(request_id)
         request.state.request_id = request_id
+        started = time.perf_counter()
         try:
             try:
                 response = await call_next(request)
             except Exception as exc:
                 # Handle before ServerErrorMiddleware re-raises to the ASGI logger.
                 response = await handle_unexpected_error(request, exc)
+            # Route templates only: raw paths can carry repository file names, queries can carry tokens.
+            matched = getattr(request.scope.get("route"), "path", None)
+            route = "unmatched" if matched is None else matched
+            prefix = settings.api_v1_prefix
+            if matched is not None and request.url.path.startswith(prefix) and not matched.startswith(prefix):
+                route = prefix + matched  # the outermost include prefix is not part of route.path
+            elapsed = time.perf_counter() - started
+            http_metrics.observe(request.method, route, response.status_code, elapsed)
+            access_logger.info("request completed", extra=dict(
+                event="http_request", method=request.method, route=route, status=response.status_code,
+                duration_ms=round(elapsed * 1000, 1)))
         finally:
             request_id_context.reset(token)
         response.headers["X-Request-ID"] = request_id

@@ -3,6 +3,13 @@
 **Database:** PostgreSQL 15+
 **Access/migrations:** SQLAlchemy 2.x and Alembic
 
+Migration `20261205_0011` (Phase 9.3) replaces the per-row INSERT checks on `analysis_files`,
+`structural_entries`, `graph_nodes`, `graph_edges`, `flow_nodes` and `flow_edges` with one
+statement-level `AFTER INSERT` guard per table: it locks each distinct parent result `FOR SHARE` and
+rejects the statement if any parent is sealed (`counts`/`metrics`/`summary` set). UPDATE/DELETE keep
+the row triggers. The guards also apply to `COPY`, which the workers now use to publish output.
+No tables or columns change; `language` values may now include `python`.
+
 Migration `20261204_0010` adds `ai_conversations` (project/run/creator scope, immutable by trigger;
 the run must be a succeeded structural job in that project) and `ai_messages` (question, selection,
 mode ∈ explain/architecture/flow/impact, status lifecycle, validated answer JSON, provider/model,

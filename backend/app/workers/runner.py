@@ -148,6 +148,15 @@ class Worker:
         task.result()
 
     async def execute(self, claim: Claim) -> str:
+        from app.core.observability import job_id_context, worker_id_context
+        job_token, worker_token = job_id_context.set(str(claim.job_id)), worker_id_context.set(self.store.worker_id)
+        try:
+            return await self._execute(claim)
+        finally:
+            job_id_context.reset(job_token)
+            worker_id_context.reset(worker_token)
+
+    async def _execute(self, claim: Claim) -> str:
         with Lease(self.store, claim, self.settings.job_heartbeat_seconds) as lease:
             try:
                 await self.supervise(claim, lease)
@@ -172,7 +181,25 @@ class Worker:
         processed = 0
         from app.ai.worker import AIWorker
         ai_worker = AIWorker(self.settings, self.sessions)
+        ai_due = False
+
+        def ai_step() -> bool:
+            try:
+                return ai_worker.run_one()
+            except SQLAlchemyError:
+                logger.warning("AI queue unavailable; retrying")
+                return False
+
         while not stop.is_set():
+            # Interleave: after each analysis job one AI question may run, so a busy analysis
+            # queue cannot starve AI requests until their queue deadline expires.
+            if ai_due:
+                ai_due = False
+                if ai_step():
+                    processed += 1
+                    if max_jobs is not None and processed >= max_jobs:
+                        break
+                    continue
             try:
                 self.store.recover_expired()
                 claim = self.store.claim()
@@ -181,7 +208,7 @@ class Worker:
                 stop.wait(self.settings.worker_poll_seconds)
                 continue
             if claim is None:
-                if ai_worker.run_one():
+                if ai_step():
                     processed += 1
                     if max_jobs is not None and processed >= max_jobs:
                         break
@@ -195,7 +222,10 @@ class Worker:
             except SQLAlchemyError:
                 # The outcome could not be recorded. The lease will expire and be recovered.
                 outcome = "UNRECORDED"
-            logger.info("job %s attempt %s finished: %s", claim.job_id, claim.attempt, outcome)
+            logger.info("job %s attempt %s finished: %s", claim.job_id, claim.attempt, outcome,
+                        extra=dict(event="job_finished", kind=str(claim.kind), outcome=outcome, attempt=claim.attempt,
+                                   job_id=str(claim.job_id)))
+            ai_due = True
             processed += 1
             if max_jobs is not None and processed >= max_jobs:
                 break

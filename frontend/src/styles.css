@@ -227,7 +227,9 @@
 
 @keyframes beam-spin { to { transform: rotate(360deg); } }
 @keyframes spotlight-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* Keep semantic text/button colors opaque throughout entry; fading their parent
+   composites both foreground and background and breaks AA during the animation. */
+@keyframes rise { from { transform: translateY(8px); } to { transform: none; } }
 @keyframes glow-in { from { opacity: 0; } to { opacity: 0.25; } }
 
 @media (prefers-reduced-motion: reduce) {

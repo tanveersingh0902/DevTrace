@@ -10,7 +10,10 @@ from app.analysis.engine import GRAMMARS, binding_names, label, location
 from app.dependencies.resolver import ResolverContext, resolve_specifier
 from app.workers.errors import WorkerError
 
-VERSION = "flow-1"
+VERSION = "flow-2"
+# flow-1 reproduces the original JS/TS behaviour; flow-2 adds Python and bounded re-export following.
+SUPPORTED = ("flow-1", "flow-2")
+REEXPORT_HOPS = 4
 FUNCTIONS = {"function_declaration", "generator_function_declaration", "function_expression",
              "generator_function", "arrow_function", "method_definition"}
 SCOPES = FUNCTIONS | {"program", "statement_block", "catch_clause", "for_statement", "for_in_statement"}
@@ -22,6 +25,9 @@ def identity(*parts):
 
 
 def extract_file(path, language, body, entries, budget):
+    if language == "python":
+        from app.flows.python_flow import extract_python_file
+        return extract_python_file(path, body, entries, budget, identity)
     root = Parser(Language(GRAMMARS[language]())).parse(body).root_node
     symbols = {(r["start_byte"], r["end_byte"]): r for r in entries if r["category"] == "symbol"}
     export_spans = {(r["start_byte"], r["end_byte"]) for r in entries if r["category"] == "export"}
@@ -223,7 +229,7 @@ def extract_file(path, language, body, entries, budget):
     return dict(nodes=nodes, edges=edges, exports=dict(exports))
 
 
-def resolve(files, aliases, checkpoint=lambda: None, inventory=None):
+def resolve(files, aliases, checkpoint=lambda: None, inventory=None, version="flow-1"):
     ctx = ResolverContext(frozenset(files if inventory is None else inventory), aliases)
     nodes = {k: v for file in files.values() for k, v in file["nodes"].items()}
     edges = []
@@ -235,16 +241,29 @@ def resolve(files, aliases, checkpoint=lambda: None, inventory=None):
             ref = site["ref"]
             confidence = "high"
             reason = "lexical declaration"
-            if ref[0] == "import":
-                key = (path, ref[1])
+            if ref[0] == "symbol" and len(ref) == 4:
+                # Language adapters may qualify a lexical match (decorators, self dispatch, constructors).
+                ref, confidence, reason = ref[:2], ref[2], ref[3]
+            origin_path, hops = path, 0
+            while ref[0] == "import":
+                key = (origin_path, ref[1])
                 if key not in resolutions:
-                    resolutions[key] = resolve_specifier(ref[1], path, ctx)
+                    resolutions[key] = resolve_specifier(ref[1], origin_path, ctx)
                 result = resolutions[key]
-                confidence = result.confidence.value
-                reason = f"import {ref[2]} from {ref[1]}: {result.evidence}"
+                rank = ("none", "low", "medium", "high")
+                hop_confidence = result.confidence.value
+                confidence = hop_confidence if hops == 0 or rank.index(hop_confidence) < rank.index(confidence) else confidence
+                step = f"import {ref[2]} from {ref[1]}: {result.evidence}"
+                reason = step if hops == 0 else f"{reason}; re-exported via {step}"
                 choices = files.get(result.resolved_path, {}).get("exports", {}).get(ref[2], [])
                 ref = choices[0] if len(choices) == 1 else (
                     "ambiguous" if len(choices) > 1 or result.kind == "ambiguous" else "unknown",)
+                hops += 1
+                if version == "flow-1" or hops > REEXPORT_HOPS:
+                    break
+                origin_path = result.resolved_path
+            if ref[0] == "import":
+                ref = ("unknown",)
             target = ref[1] if ref[0] == "symbol" and nodes[ref[1]]["kind"] in {"function", "callback", "method"} else None
             resolution = "resolved" if target else ref[0] if ref[0] in {"ambiguous", "dynamic"} else "unresolved"
             edge = {k: v for k, v in site.items() if k != "ref"}

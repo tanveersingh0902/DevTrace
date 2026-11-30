@@ -29,7 +29,8 @@ export default defineConfig(({ command, mode }) => {
       port: 5173,
       strictPort: true,
       https,
-      proxy: { "/api": { target: "http://127.0.0.1:8000" } }
+      // DEVTRACE_API_PROXY lets a second stack (e.g. real-backend acceptance) run beside a dev API on :8000.
+      proxy: { "/api": { target: process.env.DEVTRACE_API_PROXY ?? "http://127.0.0.1:8000" } }
     },
     test: {
       environment: "jsdom",
