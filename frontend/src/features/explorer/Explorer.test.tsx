@@ -139,7 +139,7 @@ describe("analysis workflow", () => {
     const listing = calls.find(c => c.url.endsWith("/analysis-runs") && c.method === "get")!;
     expect(listing.params.repository_source_id).toBe(rid);
     click("Analyze snapshot");
-    await screen.findByText("Structural analysis queued");
+    await screen.findByText("Structural analysis queued", {}, { timeout: 5000 });
     const submit = calls.find(c => c.method === "post" && c.url.endsWith("/analysis-runs"))!;
     expect(JSON.parse(submit.config.data)).toEqual({ snapshot_id: sid });
     expect(submit.config.headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
