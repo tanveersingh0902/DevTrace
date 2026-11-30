@@ -1,5 +1,7 @@
+# setuptools 79.0.1 (seeded by some CI Python images) carries reported vulnerabilities; 84.1.0+ patches them.
+# Pinned here (build isolation) and in the dev extra (the audited/installed environment) so neither reinstalls it.
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -32,6 +34,8 @@ dev = [
   "pytest>=9.0.3,<10",
   "ruff>=0.8,<1",
   "pip-audit>=2.7,<3",
+  # Keeps the installed (pip-audit'ed) environment on a patched setuptools; see [build-system] above.
+  "setuptools>=84.1.0",
 ]
 
 [tool.setuptools.packages.find]

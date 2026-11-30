@@ -31,7 +31,11 @@ jobs:
           cache: pip
           cache-dependency-path: backend/pyproject.toml
       - name: Install API and development dependencies
-        run: python -m pip install -e "./backend[dev]"
+        # Replace the image-seeded setuptools (reported vulnerable at 79.0.1) before anything audits or builds;
+        # the dev extra pins the same floor so the editable install cannot pull it back down.
+        run: |
+          python -m pip install --upgrade pip "setuptools>=84.1.0"
+          python -m pip install -e "./backend[dev]"
       - name: Lint (Ruff)
         working-directory: backend
         run: python -m ruff check app tests alembic
@@ -123,6 +127,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Install Google Chrome and its Linux dependencies for Playwright
+        # The suite runs on channel "chrome" (E2E_CHANNEL); CI has no browser until Playwright installs one,
+        # plus the shared libraries headless Chrome needs on a bare ubuntu runner.
+        run: npx playwright install --with-deps chrome
       - uses: actions/download-artifact@v4
         with:
           name: frontend-dist
