@@ -11,14 +11,14 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## What works today
 
-- A premium, keyboard-first workspace ("Obsidian Aurora", Project AURA 3–9): a public landing page, branded sign-in, a collapsible navigation rail with breadcrumbs, a `Ctrl/⌘ K` command palette, and an IDE-style explorer. The explorer has resizable and collapsible panels, editor-style tabs, focus mode, context menus, Recharts analytics, expandable findings and Shiki-highlighted evidence. Dark, light and system themes; WCAG 2.2 AA checked with axe. [AURA 3–9 report](docs/ui-ux/AURA_3_9.md) · [Design system](design-system/MASTER.md)
+- A premium, keyboard-first workspace ("Obsidian Aurora", Project AURA 3–9): a public landing page, branded sign-in, a collapsible navigation rail with breadcrumbs, a `Ctrl/⌘ K` command palette, and an IDE-style explorer. The explorer has resizable and collapsible panels, editor-style tabs, focus mode, context menus, dependency-free analytics charts, expandable findings and Shiki-highlighted evidence. Dark, light and system themes; WCAG 2.2 AA checked with axe. [AURA 3–9 report](docs/ui-ux/AURA_3_9.md) · [Design system](design-system/MASTER.md)
 
 ![DevTrace architecture explorer, dark theme](docs/ui-ux/aura9/desktop-dark-10-explorer-dependencies.png)
 
 - Open a completed run, switch to **Execution flow**, and generate the flow as a member. Follow a route to its handler, inspect incoming or outgoing calls, and review the source evidence for unresolved calls. Viewers can explore published results. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
 - An interactive architecture explorer in the browser. From a repository page, members analyze a snapshot, generate its dependency graph and follow both jobs live; everyone in the project can then pan, zoom and search a React Flow canvas of files, modules, symbols, packages and unresolved references, filter by node and relationship kind or hide type-only imports, explore bounded incoming/outgoing neighborhoods, inspect source lines and evidence for any relationship, and highlight circular dependencies. Every view is a shareable deep link and states when it is bounded by server limits. [Phase 6 explorer](docs/PHASE_6_MILESTONES.md)
 - Members can build versioned dependency graphs (`depgraph-1`) asynchronously from completed structural analysis runs using durable worker jobs, then inspect graph summaries, coupling metrics, circular dependencies, bounded BFS neighborhoods, paginated nodes/edges/files/symbols, and relationship source evidence through the explorer API. [Phase 5 specification and Phase 6 handoff](docs/PHASE_5_MILESTONES.md)
-- Members can start structural analysis of a published snapshot through the API. Viewers can poll its status and see extraction counts and diagnostics. The worker indexes JavaScript, JSX, TypeScript and TSX. [Phase 4 contracts and smoke test](docs/PHASE_4_MILESTONES.md)
+- Members can start structural analysis of a published snapshot through the API. Viewers can poll its status and see extraction counts and diagnostics. The worker indexes JavaScript, JSX, TypeScript, TSX and (Phase 9) Python, including FastAPI, Flask and Django route entry points. [Language matrix](docs/PHASE_9_MILESTONES.md#supported-language-capability-matrix) [Phase 4 contracts and smoke test](docs/PHASE_4_MILESTONES.md)
 
 - Repository intake in the browser. Owners and admins register public GitHub repositories or ZIP archives, import a branch, tag or commit, upload ZIPs with progress, and cancel or retry imports. All members see status, import history and immutable snapshot metadata. [Intake UI](docs/PHASE_3_MILESTONES.md#m5-repository-intake-ui)
 - Durable PostgreSQL import jobs processed by independent worker processes, with leases, fencing, bounded retries, cancellation and crash recovery. Imported code is never executed. [Jobs API](API_DESIGN.md#durable-import-jobs) · [Guarantees](docs/PHASE_3_MILESTONES.md#m4-durable-jobs-and-workers)
@@ -32,6 +32,11 @@ Tracing a request through an unfamiliar repository often means following imports
 - Authenticated project creation, membership management and ownership transfer. [Project API and walkthrough](API_DESIGN.md#project-management)
 
 ## Planned features and roadmap
+
+Phase 9 (Project ATLAS) adds Python analysis, large-repository performance work, restore verification,
+metrics and diagnostics, a security sweep, CI/CD and a native production guide:
+[Phase 9 report](docs/PHASE_9_MILESTONES.md) · [Deployment](docs/DEPLOYMENT.md). Operator checks:
+`python -m app.diagnostics`, `python -m app.workers.reconcile --verify`, `python -m app.bench`.
 
 Phase 8 adds a grounded AI assistant (Explorer → **AI assistant**). It explains files,
 symbols, architecture, execution flows and potential change impact, and every claim cites

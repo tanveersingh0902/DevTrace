@@ -1,3 +1,4 @@
+/// <reference types="node" />  // test-only: reads design tokens from disk
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_THEME, THEME_STORAGE_KEY, theme } from "./theme";

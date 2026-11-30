@@ -12,7 +12,6 @@ from sqlalchemy import or_, select, update
 from app.ai.grounding import generate
 from app.ai.provider import JSONProvider, ProviderError
 from app.ai.retrieval import retrieve
-from app.ai.service import ACTIVE
 from app.core.errors import ApplicationError
 from app.models.ai import AIConversation, AIMessage
 from app.repositories.sessions import user_for_session

@@ -5,17 +5,29 @@ from collections import Counter
 from pathlib import PurePosixPath
 
 import tree_sitter_javascript as javascript
+import tree_sitter_python as python
 import tree_sitter_typescript as typescript
 from tree_sitter import Language, Parser
 
+from app.analysis.python_adapter import extract_python
 from app.workers.errors import WorkerError
 
-VERSION = "structural-1"
+# Language adapters. A run's analyzer version pins its language set and ignore rules, so
+# retrying a structural-1 run reproduces JS/TS-only output even after languages are added.
+VERSION = "structural-2"
 GRAMMARS = {"javascript": javascript.language, "jsx": javascript.language,
-            "typescript": typescript.language_typescript, "tsx": typescript.language_tsx}
+            "typescript": typescript.language_typescript, "tsx": typescript.language_tsx,
+            "python": python.language}
+FAMILIES = {"javascript": "ecmascript", "jsx": "ecmascript", "typescript": "ecmascript", "tsx": "ecmascript",
+            "python": "python"}
 EXTENSIONS = {".js": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".jsx": "jsx",
               ".ts": "typescript", ".mts": "typescript", ".cts": "typescript", ".tsx": "tsx"}
+PYTHON_EXTENSIONS = {".py": "python", ".pyi": "python"}
 IGNORE = {".git", "node_modules", "dist", "build", "coverage"}
+PYTHON_IGNORE = {"__pycache__", ".venv", "venv", ".tox", ".nox", ".mypy_cache", ".pytest_cache",
+                 "site-packages", ".eggs"}
+PROFILES = {"structural-1": (EXTENSIONS, IGNORE),
+            "structural-2": (EXTENSIONS | PYTHON_EXTENSIONS, IGNORE | PYTHON_IGNORE)}
 KINDS = {"function_declaration": "function", "generator_function_declaration": "function",
          "function_signature": "function", "class_declaration": "class", "abstract_class_declaration": "class",
          "method_definition": "method", "method_signature": "method", "abstract_method_signature": "method",
@@ -28,10 +40,11 @@ def configuration(settings):
                 "execution_seconds": settings.job_timeout_seconds}
 
 
-def discover(path, has_body):
+def discover(path, has_body, version=VERSION):
+    extensions, ignore = PROFILES[version]
     parts = PurePosixPath(path)
-    language = EXTENSIONS.get(parts.suffix.lower())
-    if IGNORE.intersection(parts.parts[:-1]):
+    language = extensions.get(parts.suffix.lower())
+    if ignore.intersection(parts.parts[:-1]):
         return language, "ignored"
     if language is None:
         return None, "unsupported"
@@ -106,6 +119,8 @@ def extract(path, language, body, budget):
         return records, "malformed"
 
     root = parser.parse(body).root_node
+    if language == "python":
+        return extract_python(path, body, budget, root, location, label), "partial" if root.has_error else "parsed"
     emit("module", language, path, root)
     stack = [(root, None, "", None)]
     while stack:

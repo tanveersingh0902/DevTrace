@@ -5,12 +5,12 @@
  * JavaScript regex engine (no WASM, no eval), and (3) rendered by React as text nodes with a CSS-variable colour.
  * Shiki's HTML output is never used, so no markup from the source can reach the DOM.
  *
- * Fine-grained bundle: core + JS engine + TS/TSX/JS/JSON grammars + one CSS-variables theme, loaded on first use in its
+ * Fine-grained bundle: core + JS engine + TS/TSX/JS/JSON/Python grammars + one CSS-variables theme, loaded on first use in its
  * own chunk. Colours come from --dt- tokens via the --shiki-* variables in styles.css, so both themes work.
  */
 import type { HighlighterCore, ThemedToken } from "shiki/core";
 
-export type Language = "typescript" | "tsx" | "javascript" | "json";
+export type Language = "typescript" | "tsx" | "javascript" | "json" | "python";
 export type Token = { content: string; color?: string };
 
 let highlighter: Promise<HighlighterCore> | undefined;
@@ -22,7 +22,7 @@ function load(): Promise<HighlighterCore> {
     return createHighlighterCore({
       themes: [createCssVariablesTheme({ name: "devtrace", variablePrefix: "--shiki-", fontStyle: true })],
       langs: [import("shiki/langs/typescript.mjs"), import("shiki/langs/tsx.mjs"), import("shiki/langs/javascript.mjs"),
-        import("shiki/langs/json.mjs")],
+        import("shiki/langs/json.mjs"), import("shiki/langs/python.mjs")],
       engine: createJavaScriptRegexEngine()
     });
   })();
@@ -35,6 +35,7 @@ export function languageFor(path: string | null | undefined): Language {
   if (ext === "tsx" || ext === "jsx") return "tsx";
   if (ext === "js" || ext === "mjs" || ext === "cjs") return "javascript";
   if (ext === "json") return "json";
+  if (ext === "py" || ext === "pyi") return "python";
   return "typescript";
 }
 

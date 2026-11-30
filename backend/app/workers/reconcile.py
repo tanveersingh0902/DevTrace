@@ -1,6 +1,7 @@
 """Reconcile private storage against committed metadata. Dry run unless --apply.
 
 python -m app.workers.reconcile [--apply]
+python -m app.workers.reconcile --verify   # after a restore: re-hash every snapshot, read-only
 
 Only entries whose names this application creates are considered, links and junctions
 are never followed or removed, and database rows are never modified.
@@ -147,12 +148,41 @@ def reconcile(settings: Settings, sessions: sessionmaker[Session], *, apply: boo
     return {"applied": apply, "deleted": deleted, "findings": [asdict(f) for f in findings]}
 
 
+def verify(settings: Settings, sessions: sessionmaker[Session], limit: int | None = None) -> dict:
+    """Re-hash every committed snapshot against its manifest digest. Never modifies anything."""
+    from app.source.storage import LocalStorage
+    from app.workers.errors import WorkerError
+
+    with sessions() as db:
+        query = select(RepositorySnapshot.id, RepositorySnapshot.storage_ref, RepositorySnapshot.content_digest,
+                       RepositorySnapshot.file_count, RepositorySnapshot.total_size).order_by(RepositorySnapshot.id)
+        snapshots = db.execute(query.limit(limit) if limit else query).all()
+    storage = LocalStorage(settings.snapshot_storage_root)
+    limits = {"max_files": max([row.file_count for row in snapshots] + [1]), "file_bytes": 0}
+    failed, files = [], 0
+    for row in snapshots:
+        try:
+            if row.storage_ref != row.id.hex:
+                raise WorkerError("snapshot_integrity")
+            files += sum(1 for _ in storage.verified_files(row.id, row.content_digest, row.file_count,
+                                                             row.total_size, limits, lambda: None))
+        except WorkerError as exc:
+            failed.append({"snapshot_id": str(row.id), "code": exc.code})
+    return {"verified": len(snapshots) - len(failed), "failed": failed, "files_hashed": files}
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.workers.reconcile")
-    parser.add_argument("--apply", action="store_true", help="Delete eligible entries. Default is a dry run.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true", help="Delete eligible entries. Default is a dry run.")
+    mode.add_argument("--verify", action="store_true", help="Re-hash all snapshots (restore check). Read-only.")
     args = parser.parse_args(argv)
     from app.core.database import database
     try:
+        if args.verify:
+            result = verify(get_settings(), database.session_factory)
+            print(json.dumps(result, indent=2))
+            return 1 if result["failed"] else 0
         print(json.dumps(reconcile(get_settings(), database.session_factory, apply=args.apply), indent=2))
     finally:
         database.dispose()

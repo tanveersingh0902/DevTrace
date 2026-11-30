@@ -66,7 +66,7 @@ test.describe("architecture explorer workspace", () => {
     await expect(page.locator(".graph-node-cycle")).toHaveCount(2);
     await panel.getByRole("tab", { name: "Analytics" }).click();
     await expect(panel.getByText("Nodes by kind")).toBeVisible();
-    await expect(panel.locator(".recharts-bar-rectangle").first()).toBeVisible();
+    await expect(panel.locator("[data-chart-bar]").first()).toBeVisible();
     await panel.getByRole("button", { name: "Show table for Nodes by kind" }).click();
     await expect(panel.getByRole("table").first()).toContainText("File");
   });
@@ -86,7 +86,9 @@ test.describe("architecture explorer workspace", () => {
     await page.keyboard.type("fit graph");
     await expect(palette.getByRole("option", { name: /Fit graph to view/ })).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(palette).toBeHidden();  // reopening during the exit animation can race the shortcut
     await page.keyboard.press("Control+k");
+    await expect(palette).toBeVisible();
     await page.keyboard.type("App");
     await expect(palette.getByRole("option", { name: /App\.tsx/ }).first()).toBeVisible();
   });

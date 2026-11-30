@@ -63,3 +63,11 @@ it("keeps explorer deep links through sign-in but rejects unsafe destinations", 
   expect(destination({ from: "/projects/p1/repositories/r1/runs/x1?q=<script>" })).toBe("/dashboard");
   expect(destination({ from: "https://evil.example/projects/p1" })).toBe("/dashboard");
 });
+
+import { niceMax } from "./Analytics";
+
+describe("analytics axis", () => {
+  it("rounds the bar scale up to a readable 1/2/5 x 10^n bound", () => {
+    expect([0, 3, 7, 12, 48, 51, 180, 2600].map(niceMax)).toEqual([1, 3, 10, 20, 50, 100, 200, 5000]);
+  });
+});

@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     acquisition_temp_dir: Path = Field(default_factory=lambda: Path(gettempdir()) / "devtrace-acquisition")
 
     snapshot_storage_root: Path = Field(default_factory=lambda: Path.cwd() / ".local" / "snapshots")
+    # Operator bearer token for GET /metrics. Unset = endpoint disabled.
+    metrics_token: SecretStr | None = Field(default=None, min_length=32)
     zip_upload_max_bytes: int = Field(default=32 * 1024 * 1024, ge=1, le=512 * 1024 * 1024)
     source_max_bytes: int = Field(default=128 * 1024 * 1024, ge=1, le=1024 * 1024 * 1024)
     source_max_file_bytes: int = Field(default=16 * 1024 * 1024, ge=1, le=128 * 1024 * 1024)
@@ -108,6 +110,26 @@ class Settings(BaseSettings):
             raise ValueError("JOB_HEARTBEAT_SECONDS must be at most half of JOB_LEASE_SECONDS.")
         if self.job_retry_max_seconds < self.job_retry_base_seconds:
             raise ValueError("JOB_RETRY_MAX_SECONDS must not be below JOB_RETRY_BASE_SECONDS.")
+        return self
+
+    @model_validator(mode="after")
+    def production_safety(self):
+        """APP_ENV=production refuses development defaults instead of running insecurely."""
+        if self.app_env.lower() != "production":
+            return self
+        problems = []
+        if self.jwt_signing_secret is None:
+            problems.append("JWT_SIGNING_SECRET must be set")
+        if any(not origin.startswith("https://") for origin in self.cors_origins):
+            problems.append("CORS_ORIGINS must list only https:// origins")
+        if "devtrace:devtrace@" in self.database_url:
+            problems.append("DATABASE_URL must not use the development credentials")
+        if self.log_level.upper() == "DEBUG":
+            problems.append("LOG_LEVEL must not be DEBUG")
+        if self.ai_provider == "openai" and self.openai_api_key is None:
+            problems.append("OPENAI_API_KEY must be set when AI_PROVIDER=openai")
+        if problems:
+            raise ValueError("Unsafe production configuration: " + "; ".join(problems) + ".")
         return self
 
     @field_validator("acquisition_temp_dir", "snapshot_storage_root")

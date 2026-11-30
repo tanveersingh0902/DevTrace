@@ -16,6 +16,7 @@ from app.dependencies.resolver import (
     parse_tsconfig_aliases,
     resolve_structural_entries,
 )
+from app.core.bulk import copy_rows
 from app.models import Job, RepositorySnapshot
 from app.models.analysis import AnalysisFile, AnalysisRun, StructuralEntry
 from app.models.graph import DependencyGraph, GraphEdge, GraphNode
@@ -24,7 +25,9 @@ from app.models.project import Role
 from app.source.storage import LocalStorage
 from app.workers.errors import JobTimeout, WorkerError
 
-GRAPH_VERSION = "depgraph-1"
+GRAPH_VERSION = "depgraph-2"
+# depgraph-1 output is unchanged for JS/TS runs; depgraph-2 adds Python and resolution-quality metrics.
+SUPPORTED_GRAPH_VERSIONS = ("depgraph-1", "depgraph-2")
 MAX_BUFFERED_SOURCE_BYTES = 16 * 1024 * 1024
 
 
@@ -46,7 +49,7 @@ def process(projects, settings, claim, lease, finalizer) -> None:
     projects.require(claim.project_id, Role.MEMBER)
 
     graph_row = db.get(DependencyGraph, claim.job_id)
-    if graph_row is None or graph_row.version != GRAPH_VERSION:
+    if graph_row is None or graph_row.version not in SUPPORTED_GRAPH_VERSIONS:
         raise WorkerError("graph_version_unavailable")
     if graph_row.metrics is not None:
         raise WorkerError("graph_already_published")
@@ -96,6 +99,7 @@ def process(projects, settings, claim, lease, finalizer) -> None:
     }
 
     limits_cfg = dict(graph_row.configuration or {})
+    graph_version = graph_row.version
     run_cfg = dict(analysis_run.configuration or {})
     source = (snapshot.id, snapshot.content_digest, snapshot.file_count, snapshot.total_size)
     db.rollback()
@@ -193,13 +197,15 @@ def process(projects, settings, claim, lease, finalizer) -> None:
 
     # Verify fence and mark job succeeded atomically in the publishing transaction
     finalizer(db, live_snapshot, True)
+    db.flush()  # the seal trigger requires the SUCCEEDED job row before metrics are written
 
     G = result.graph
     in_degrees = dict(G.in_degree())
     out_degrees = dict(G.out_degree())
 
+    # Uniform dictionaries published with COPY: no ORM objects, no per-row parameter binding.
     nodes = [
-        GraphNode(
+        dict(
             graph_id=claim.job_id,
             stable_id=nid,
             kind=data.get("kind", "file"),
@@ -215,12 +221,10 @@ def process(projects, settings, claim, lease, finalizer) -> None:
         )
         for nid, data in sorted(G.nodes(data=True), key=lambda item: item[0])
     ]
-    if nodes:
-        db.add_all(nodes)
-        db.flush()
+    copy_rows(db, GraphNode, nodes)
 
     edges = [
-        GraphEdge(
+        dict(
             graph_id=claim.job_id,
             stable_id=key,
             source_id=u,
@@ -243,9 +247,7 @@ def process(projects, settings, claim, lease, finalizer) -> None:
         )
         for u, v, key, data in sorted(G.edges(keys=True, data=True), key=lambda e: (e[0], e[1], e[2]))
     ]
-    if edges:
-        db.add_all(edges)
-        db.flush()
+    copy_rows(db, GraphEdge, edges)
 
     live_graph.node_count = result.node_count
     live_graph.edge_count = result.edge_count
@@ -259,5 +261,40 @@ def process(projects, settings, claim, lease, finalizer) -> None:
     db.flush()
 
     # Setting metrics last seals the graph via protect_graph_output trigger
-    live_graph.metrics = result.metrics
+    metrics = dict(result.metrics)
+    if graph_version != "depgraph-1":
+        metrics["resolution_quality"] = resolution_quality(relationships, file_metadata)
+    live_graph.metrics = metrics
     db.commit()
+
+
+def resolution_quality(relationships, file_metadata) -> dict[str, Any]:
+    """Per-language resolution/confidence counts and explicit cross-language boundaries.
+
+    A cross-language boundary is a resolved import whose target file is in another language
+    family. Nothing is inferred for unresolved references; they are only counted.
+    """
+    from app.analysis.engine import FAMILIES
+
+    by_language: dict[str, dict[str, dict[str, int]]] = {}
+    boundaries: list[dict[str, str]] = []
+    for rel in relationships:
+        if rel.relationship_type.value not in ("import", "re_export"):
+            continue
+        language = file_metadata.get(rel.source_path, {}).get("language") or "unknown"
+        bucket = by_language.setdefault(language, {"resolution": {}, "confidence": {}})
+        for group, value in (("resolution", rel.resolution.value), ("confidence", rel.confidence.value)):
+            bucket[group][value] = bucket[group].get(value, 0) + 1
+        target_language = file_metadata.get(rel.target_path or "", {}).get("language")
+        if (target_language and FAMILIES.get(target_language) != FAMILIES.get(language)
+                and len(boundaries) < 100):
+            boundaries.append({"source": rel.source_path, "target": rel.target_path,
+                               "source_language": language, "target_language": target_language})
+    for bucket in by_language.values():
+        total = sum(bucket["resolution"].values())
+        local = bucket["resolution"].get("resolved", 0)
+        unknown = bucket["resolution"].get("unresolved", 0) + bucket["resolution"].get("ambiguous", 0)
+        bucket["total"] = total
+        bucket["resolved_ratio"] = round(local / total, 4) if total else None
+        bucket["uncertain_ratio"] = round(unknown / total, 4) if total else None
+    return {"by_language": dict(sorted(by_language.items())), "cross_language_boundaries": boundaries}

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Callable
@@ -273,6 +273,8 @@ def build_graph(
     # ── 5. Edges (ordered deterministically) ────────────────────────────
     edge_ordinals: Counter[tuple[str, str, str, str | None, str | None]] = Counter()
     dependency_summary: dict[tuple[str, str], dict[str, Any]] = {}
+    # MultiDiGraph.number_of_edges() is O(E); counting here keeps graph construction linear.
+    edge_total = [G.number_of_edges()]
 
     def _add_edge(
         u: str,
@@ -291,7 +293,7 @@ def build_graph(
         span_data: dict[str, int] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> bool:
-        if G.number_of_edges() >= limits.max_edges:
+        if edge_total[0] >= limits.max_edges:
             if not result.truncated:
                 result.truncated = True
                 result.diagnostics.append({
@@ -321,6 +323,8 @@ def build_graph(
         }
         if span_data:
             attrs.update(span_data)
+        if not G.has_edge(u, v, key=eid):
+            edge_total[0] += 1
         G.add_edge(u, v, key=eid, **attrs)
         return True
 
@@ -686,7 +690,7 @@ def compute_metrics(
     # Coupling breakdown across file nodes
     internal_links = 0
     external_links = 0
-    for u, v in D.edges():
+    for _source, v in D.edges():
         if G.nodes[v].get("kind") == NodeKind.FILE.value:
             internal_links += 1
         elif G.nodes[v].get("kind") == NodeKind.EXTERNAL.value:

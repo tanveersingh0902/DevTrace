@@ -70,6 +70,15 @@ source span, extractor version, and confidence. Ship one chosen language first
 (TypeScript/JavaScript recommended) with fixture tests. Unsupported content is reported,
 never implied to be fully analyzed.
 
+### Language adapters (Phase 9)
+
+Each analyzer version pins a language profile (extensions + ignore rules) so stored runs stay
+reproducible. `structural-2` adds Python: `analysis/python_adapter.py` (records),
+`dependencies/resolver.py` (`resolve_python_module`, dispatched by source path) and
+`flows/python_flow.py` (LEGB call binding, FastAPI/Flask/Django routes). The graph builder, API, UI
+and AI retrieval are language-neutral. Large output is published with `COPY` (`app/core/bulk.py`)
+under statement-level seal guards. [Phase 9](docs/PHASE_9_MILESTONES.md)
+
 ## Static execution flows
 
 The flow worker reads verified source one file at a time and passes it to the existing supervised Tree-sitter child process. Extraction associates a call with its lexical caller, records the call site and identifies direct references. Resolution joins imports to local exports using Phase 5 module probing. A directed graph of resolved calls supplies recursive components. Route registrations contribute separate handler edges. The worker checks project membership again and publishes nodes, relationships, summary and terminal job status in one fenced transaction. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)

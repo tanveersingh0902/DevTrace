@@ -6,6 +6,9 @@ from datetime import datetime, timezone
 
 from app.core.request_id import get_request_id
 
+# Structured fields callers may attach with `extra=`; anything else is ignored, never serialized.
+FIELDS = ("event", "method", "route", "status", "duration_ms", "kind", "outcome", "attempt", "code", "job_id")
+
 
 class JsonFormatter(logging.Formatter):
     """Small structured formatter that preserves correlation without source content."""
@@ -19,6 +22,14 @@ class JsonFormatter(logging.Formatter):
         }
         if request_id := get_request_id():
             payload["request_id"] = request_id
+        from app.core.observability import job_id_context, worker_id_context
+        if job_id := job_id_context.get():
+            payload["job_id"] = job_id
+        if worker_id := worker_id_context.get():
+            payload["worker_id"] = worker_id
+        for name in FIELDS:
+            if name in record.__dict__:
+                payload[name] = record.__dict__[name]
         return json.dumps(payload, default=str)
 
 
