@@ -11,6 +11,10 @@ Tracing a request through an unfamiliar repository often means following imports
 
 ## What works today
 
+- A premium, keyboard-first workspace ("Obsidian Aurora", Project AURA 3–9): a public landing page, branded sign-in, a collapsible navigation rail with breadcrumbs, a `Ctrl/⌘ K` command palette, and an IDE-style explorer. The explorer has resizable and collapsible panels, editor-style tabs, focus mode, context menus, Recharts analytics, expandable findings and Shiki-highlighted evidence. Dark, light and system themes; WCAG 2.2 AA checked with axe. [AURA 3–9 report](docs/ui-ux/AURA_3_9.md) · [Design system](design-system/MASTER.md)
+
+![DevTrace architecture explorer, dark theme](docs/ui-ux/aura9/desktop-dark-10-explorer-dependencies.png)
+
 - Open a completed run, switch to **Execution flow**, and generate the flow as a member. Follow a route to its handler, inspect incoming or outgoing calls, and review the source evidence for unresolved calls. Viewers can explore published results. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
 - An interactive architecture explorer in the browser. From a repository page, members analyze a snapshot, generate its dependency graph and follow both jobs live; everyone in the project can then pan, zoom and search a React Flow canvas of files, modules, symbols, packages and unresolved references, filter by node and relationship kind or hide type-only imports, explore bounded incoming/outgoing neighborhoods, inspect source lines and evidence for any relationship, and highlight circular dependencies. Every view is a shareable deep link and states when it is bounded by server limits. [Phase 6 explorer](docs/PHASE_6_MILESTONES.md)
 - Members can build versioned dependency graphs (`depgraph-1`) asynchronously from completed structural analysis runs using durable worker jobs, then inspect graph summaries, coupling metrics, circular dependencies, bounded BFS neighborhoods, paginated nodes/edges/files/symbols, and relationship source evidence through the explorer API. [Phase 5 specification and Phase 6 handoff](docs/PHASE_5_MILESTONES.md)
@@ -35,10 +39,10 @@ Phase 4 merged through PR #21 (`e2be06d`) and Phase 5 through PR #23 (`a0791f0`)
 
 | Layer | Current implementation |
 | --- | --- |
-| Browser | React, TypeScript, React Router, Vite, Tailwind CSS, Axios, React Flow (`@xyflow/react`), dagre layout |
+| Browser | React, TypeScript, React Router, Vite, Tailwind CSS (Obsidian Aurora tokens), shadcn/ui on Radix, Axios, React Flow (`@xyflow/react`), dagre layout, React Resizable Panels, cmdk, Recharts, Shiki, Motion, Sonner, Lucide |
 | API & Worker | Python, FastAPI, Pydantic Settings, Argon2id, Tree-sitter, NetworkX |
 | Persistence | PostgreSQL, SQLAlchemy 2, psycopg 3, Alembic |
-| Verification | pytest, Vitest, React Testing Library, TypeScript compiler |
+| Verification | pytest, Vitest, React Testing Library, Playwright, axe-core, Lighthouse, ESLint, TypeScript compiler |
 
 The backend is a modular monolith. Both the browser and API clients use the same registration service.
 
@@ -233,12 +237,23 @@ The drift check uses `DATABASE_URL` and requires the development database to be 
 After installing the frontend dependencies, run the checks from `frontend`.
 
 ```powershell
-npm.cmd exec -- tsc -b
+npm.cmd run typecheck
+npm.cmd run lint
 npm.cmd run test -- --run
 npm.cmd run build
 ```
 
-CI runs both jobs on pushes and pull requests targeting `main`. The project currently has no dedicated lint or format commands. [CI workflow](.github/workflows/ci.yml)
+Browser regression tests (Playwright) run the production build against a fixture-backed mock API in `scripts/mock-api.mjs`, so they need no backend, database or credentials. They use the installed Google Chrome, so no browser download is needed. Each test also runs axe (WCAG 2.2 AA) and fails on application console errors. Reports go to `.local/playwright/`.
+
+```powershell
+npm.cmd run build
+npm.cmd run test:e2e           # 23 tests, desktop and mobile
+npm.cmd run mock               # optional: browse the build with fixtures at http://localhost:4173
+```
+
+`npm.cmd run test:visual` captures the screenshot set used in [docs/ui-ux](docs/ui-ux/AURA_3_9.md). Build with `VITE_ENABLE_SHOWCASE=true` to include the design-system showcase checks (focus visibility, reduced motion, theme flash and live contrast).
+
+CI runs the backend and frontend jobs on pushes and pull requests targeting `main`. Lint and the Playwright suite run locally; adding them to CI is listed in [AURA 3–9 follow-ups](docs/ui-ux/AURA_3_9.md#8-remaining-blockers-and-follow-ups). [CI workflow](.github/workflows/ci.yml)
 
 ## Contributing
 

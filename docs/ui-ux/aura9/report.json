@@ -1,0 +1,933 @@
+{
+  "generated": "2026-11-30T11:04:29.481Z",
+  "screenshots": [
+    "desktop-dark-00-landing",
+    "desktop-dark-01-login",
+    "desktop-dark-02-register",
+    "desktop-dark-03-dashboard",
+    "desktop-dark-04-dashboard-empty",
+    "desktop-dark-05-project-overview",
+    "desktop-dark-06-members",
+    "desktop-dark-07-settings",
+    "desktop-dark-08-repositories",
+    "desktop-dark-09-repository-detail",
+    "desktop-dark-10-explorer-dependencies",
+    "desktop-dark-11-explorer-node-inspector",
+    "desktop-dark-12-explorer-execution-flow",
+    "desktop-dark-13-error-state",
+    "desktop-light-00-landing",
+    "desktop-light-01-login",
+    "desktop-light-02-register",
+    "desktop-light-03-dashboard",
+    "desktop-light-04-dashboard-empty",
+    "desktop-light-05-project-overview",
+    "desktop-light-06-members",
+    "desktop-light-07-settings",
+    "desktop-light-08-repositories",
+    "desktop-light-09-repository-detail",
+    "desktop-light-10-explorer-dependencies",
+    "desktop-light-11-explorer-node-inspector",
+    "desktop-light-12-explorer-execution-flow",
+    "desktop-light-13-error-state",
+    "mobile-dark-00-landing",
+    "mobile-dark-01-login",
+    "mobile-dark-02-register",
+    "mobile-dark-03-dashboard",
+    "mobile-dark-04-dashboard-empty",
+    "mobile-dark-05-project-overview",
+    "mobile-dark-06-members",
+    "mobile-dark-07-settings",
+    "mobile-dark-08-repositories",
+    "mobile-dark-09-repository-detail",
+    "mobile-dark-10-explorer-dependencies",
+    "mobile-dark-11-explorer-node-inspector",
+    "mobile-dark-12-explorer-execution-flow",
+    "mobile-dark-13-error-state",
+    "showcase-desktop-dark",
+    "showcase-desktop-light"
+  ],
+  "checks": [
+    {
+      "name": "no theme flash (dark): first frame already uses the saved theme",
+      "ok": true,
+      "detail": {
+        "theme": "dark",
+        "background": "rgb(9, 9, 11)"
+      }
+    },
+    {
+      "name": "live contrast (dark)",
+      "ok": true,
+      "detail": "All 32 text pairings pass AA in the dark theme."
+    },
+    {
+      "name": "keyboard focus visible on every Tab stop (dark, 59 stops)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no theme flash (light): first frame already uses the saved theme",
+      "ok": true,
+      "detail": {
+        "theme": "light",
+        "background": "rgb(250, 250, 250)"
+      }
+    },
+    {
+      "name": "live contrast (light)",
+      "ok": true,
+      "detail": "All 32 text pairings pass AA in the light theme."
+    },
+    {
+      "name": "keyboard focus visible on every Tab stop (light, 59 stops)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "reduced motion: duration tokens 0ms, transitions and animations ≈ 0",
+      "ok": true,
+      "detail": {
+        "token": "0ms",
+        "button": "1e-05s",
+        "pulse": "1e-05s",
+        "badge": "motion: reduced"
+      }
+    },
+    {
+      "name": "no console errors, warnings or exceptions",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "console": [],
+  "tabStops_dark": [
+    {
+      "name": "DevTrace",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Theme: Dark",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "foundations",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "contrast",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "buttons",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "inputs",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "badges",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "cards",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "alerts",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "tabs",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "overlays",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "menus",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "tables",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "skeletons",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "notifications",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "motion",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Primary",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Secondary",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Outline",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Ghost",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Destructive",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Link",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Small",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Medium",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Large",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Add project",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Upload and import",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Settings",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Save changes",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "INPUT",
+      "tag": "input",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "TEXTAREA",
+      "tag": "textarea",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "INPUT",
+      "tag": "input",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "View repositories",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Open explorer",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Edit details",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Retry",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Inspector",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Select a node or relationship to inspect",
+      "tag": "div",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Dependencies",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Open dialog",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Delete project",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Sheet: left",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Sheet: right",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Sheet: bottom",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Repository actions",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Hover or focus me",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Success toast",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Info toast",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Warning with action",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Error toast",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "DevTrace",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "Theme: Dark",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "foundations",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "contrast",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "buttons",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "inputs",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "badges",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "cards",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    },
+    {
+      "name": "alerts",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(34, 211, 238)",
+      "focusVisible": true
+    }
+  ],
+  "tabStops_light": [
+    {
+      "name": "DevTrace",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Theme: Light",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "foundations",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "contrast",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "buttons",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "inputs",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "badges",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "cards",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "alerts",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "tabs",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "overlays",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "menus",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "tables",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "skeletons",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "notifications",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "motion",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Primary",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Secondary",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Outline",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Ghost",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Destructive",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Link",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Small",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Medium",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Large",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Add project",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Upload and import",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Settings",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Save changes",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "INPUT",
+      "tag": "input",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "TEXTAREA",
+      "tag": "textarea",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "INPUT",
+      "tag": "input",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "View repositories",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Open explorer",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Edit details",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Retry",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Inspector",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Select a node or relationship to inspect",
+      "tag": "div",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Dependencies",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Open dialog",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Delete project",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Sheet: left",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Sheet: right",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Sheet: bottom",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Repository actions",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Hover or focus me",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Success toast",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Info toast",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Warning with action",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Error toast",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "DevTrace",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "Theme: Light",
+      "tag": "button",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "foundations",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "contrast",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "buttons",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "inputs",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "badges",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "cards",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    },
+    {
+      "name": "alerts",
+      "tag": "a",
+      "visible": true,
+      "outline": "solid 2px rgb(8, 145, 178)",
+      "focusVisible": true
+    }
+  ]
+}

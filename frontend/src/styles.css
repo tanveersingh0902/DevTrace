@@ -1,15 +1,16 @@
 /*
- * DevTrace application stylesheet (AURA 2 visual foundation).
+ * DevTrace application stylesheet (Obsidian Aurora, AURA 2–9).
  * Colours, type, radius, depth and motion come from design tokens (src/styles/tokens.css, generated from
  * design-system/tokens/tokens.json) through the Tailwind preset. No palette colours (slate-*, cyan-*, hex) belong here.
- * New UI uses components in src/components/ui; the legacy page classes below are re-themed, not redesigned.
+ * Pages use components in src/components; the classes below are the explorer's graph language and a few shared
+ * text helpers. AURA 3–5 removed the legacy page-layout classes (topbar, auth-panel, section-head, …).
  */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  html { @apply bg-canvas text-fg; -webkit-text-size-adjust: 100%; }
+  html { @apply bg-canvas text-fg; -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
   body { @apply m-0 min-h-screen min-w-[320px] bg-canvas font-sans text-body text-fg antialiased; }
   *, ::before, ::after { @apply border-border; }
   button, input, select, textarea { font: inherit; }
@@ -19,27 +20,44 @@
 
   /* One focus style everywhere: 2 px ring colour with offset (design-system/standards/accessibility.md). */
   :focus-visible { @apply outline outline-2 outline-offset-2 outline-ring; }
+  /* Headings that receive programmatic focus after navigation show no ring for that focus. */
+  [data-slot="page-title"]:focus:not(:focus-visible) { outline: none; }
 
   /*
-   * Legacy element defaults used by existing pages. Element specificity (0,0,1): later than preflight so they win over
-   * its resets, but any class wins over them. Never applied to design-system components (marked with data-slot), so
-   * they cannot leak into dialogs, menus, toasts or tabs.
+   * Element defaults for the explorer's legacy markup. Element specificity (0,0,1) and never applied to design-system
+   * components (marked with data-slot), so they cannot leak into dialogs, menus, toasts or tabs.
    */
-  h1:where(:not([data-slot])) { @apply text-h1 text-fg sm:text-[36px] sm:leading-10; overflow-wrap: anywhere; }
-  h2:where(:not([data-slot])) { @apply text-h4 text-fg; }
   h3:where(:not([data-slot])) { @apply truncate text-body-strong text-fg; }
   h4:where(:not([data-slot])) { @apply mb-2 font-mono text-overline uppercase text-fg-subtle; }
-  label:where(:not([data-slot])) { @apply grid gap-1.5 text-body-strong text-fg; }
-  button { @apply gap-2; }
-  select:where(:not([data-slot])), textarea:where(:not([data-slot])) {
-    @apply rounded-md border border-input bg-surface-2 px-3 py-2 text-body text-fg;
+  label:where(:not([data-slot])) { @apply grid gap-1.5 text-small font-medium text-fg; }
+
+  /* Native select chevron, per theme (components/ui/select.tsx). */
+  [data-theme="dark"] { --dt-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1AA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+  [data-theme="light"] { --dt-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2352525B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+
+  /*
+   * Shiki CSS-variables theme mapped onto tokens (lib/highlight.ts), so highlighted code follows dark and light.
+   * Each token colour meets 4.5:1 on --dt-bg-canvas in both themes (they are existing text-tier tokens).
+   */
+  :root {
+    --shiki-foreground: rgb(var(--dt-fg));
+    --shiki-background: transparent;
+    --shiki-token-keyword: rgb(var(--dt-brand-fg));
+    --shiki-token-constant: rgb(var(--dt-warning-fg));
+    --shiki-token-string: rgb(var(--dt-success-fg));
+    --shiki-token-string-expression: rgb(var(--dt-success-fg));
+    --shiki-token-comment: rgb(var(--dt-fg-subtle));
+    --shiki-token-function: rgb(var(--dt-highlight-fg));
+    --shiki-token-parameter: rgb(var(--dt-fg-muted));
+    --shiki-token-punctuation: rgb(var(--dt-fg-muted));
+    --shiki-token-link: rgb(var(--dt-highlight-fg));
+    --shiki-token-inserted: rgb(var(--dt-success-fg));
+    --shiki-token-deleted: rgb(var(--dt-danger-fg));
   }
-  /* Inline feedback paragraphs rendered by existing features. */
-  p:where([role="alert"]), span:where([role="alert"]) { @apply my-2 text-body text-danger; }
-  p:where([role="status"]) { @apply my-2 text-body text-highlight-fg; }
 
   /* Reduced motion: tokens already zero every --dt-duration-*; this also stops keyframe animations and transitions. */
   @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
     *, ::before, ::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
@@ -50,80 +68,74 @@
 }
 
 @layer components {
-  .shell { @apply mx-auto w-full max-w-6xl px-5 sm:px-8; }
-  .topbar { @apply border-b border-border bg-canvas; }
-  .brand { @apply inline-flex items-center gap-2.5 text-h4 tracking-tight text-fg; }
-  .brand-mark { @apply grid size-8 place-items-center rounded-md border border-brand/50 bg-surface-1 text-brand-fg shadow-xs; }
-  .user-name { @apply hidden max-w-44 truncate text-small text-fg-muted sm:inline; }
-  .nav-action { @apply flex items-center gap-2 rounded-md px-2 py-2 text-small text-fg-muted transition-colors duration-fast hover:bg-surface-3 hover:text-fg; }
-  .breadcrumb { @apply mb-4 font-mono text-code-sm tracking-wide text-fg-subtle; }
-  .breadcrumb a, .text-link { @apply text-brand-fg underline-offset-4 hover:underline; }
+  /* Shared text helpers kept for explorer markup. */
+  .text-link { @apply rounded-sm text-brand-fg underline-offset-4 hover:underline; }
   .muted { @apply leading-relaxed text-fg-muted; }
-  .section-head { @apply flex flex-wrap items-end justify-between gap-4 border-b border-border pb-7; }
-  .section-head .muted { @apply mt-2; }
-  .auth-panel { @apply mx-auto mt-4 max-w-md space-y-5 rounded-xl border border-border bg-surface-1 p-6 shadow-lg sm:mt-12 sm:p-9; }
-  .auth-panel h1 { @apply text-h1; }
-  .form-stack { @apply grid max-w-xl gap-4; }
-  .eye { @apply absolute inset-y-0 right-0 flex items-center px-3 text-fg-muted hover:text-fg; }
-  .actions { @apply flex flex-wrap items-center gap-2; }
-  .empty-panel { @apply grid min-h-64 place-content-center justify-items-center gap-3 rounded-lg border border-dashed border-border-strong bg-surface-1/60 p-6 text-center; }
-  .empty-panel svg { @apply mb-2 text-fg-subtle; }
-  .project-card { @apply flex min-h-48 flex-col gap-3 rounded-lg border border-border bg-surface-1 p-5 shadow-xs transition-colors duration-fast hover:border-border-strong; }
-  .project-card h2, .project-card p { overflow-wrap: anywhere; }
-  .badge { @apply inline-flex rounded-sm border border-brand/30 bg-brand-soft px-2 py-0.5 font-mono text-code-sm text-brand-fg; }
-  .card-foot { @apply mt-auto flex items-center justify-between border-t border-border pt-3 text-caption text-fg-subtle; }
-  .tabs { @apply flex gap-5 border-b border-border text-body-strong text-fg-muted; }
-  .tabs a, .tabs button { @apply relative -mb-px border-b-2 border-transparent py-3 transition-colors duration-fast hover:text-fg; }
-  .tabs a.active, .tabs button.active { @apply border-brand text-fg; }
-  .metadata { @apply mt-6 flex gap-8 text-body; }
-  .metadata dt { @apply mb-1 text-fg-subtle; }
-  .member-form { @apply grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]; }
-  .member-row { @apply flex flex-wrap items-center justify-between gap-3 border-t border-border py-4; }
   .uuid { @apply mt-2 break-all font-mono text-code-sm text-fg-muted; }
-  .repo-row { @apply flex items-center gap-4 rounded-lg border border-border bg-surface-1 p-4 text-fg-muted transition-colors duration-fast hover:border-border-strong; }
-  .choice-group { @apply grid gap-2 border-0 p-0; }
-  .choice-group legend { @apply mb-1 text-body-strong text-fg; }
-  .choice { @apply flex items-center gap-2 font-normal; }
-  .choice input { @apply size-4 accent-brand-solid; }
-  .import-form { @apply grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]; }
-  .import-form input[type="file"] { @apply rounded-md border border-input bg-surface-2 p-2 text-small text-fg file:mr-3 file:rounded-sm file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-fg; }
-  .upload-progress { @apply h-2 w-full overflow-hidden rounded-full accent-highlight; }
-  .stage-list { @apply grid gap-2 text-body sm:grid-cols-4; }
-  .stage { @apply flex items-center gap-2 rounded-md border border-border px-3 py-2; }
-  .stage-done { @apply text-success; }
-  .stage-current { @apply border-highlight/60 bg-highlight-soft text-highlight-fg; }
-  .stage-pending { @apply text-fg-subtle; }
-  .history-row { @apply flex flex-wrap items-start justify-between gap-3 border-t border-border py-3 first:border-t-0; }
-  .snapshot-meta { @apply mt-4 grid gap-3 text-body sm:grid-cols-2; }
-  .snapshot-meta dt { @apply text-fg-subtle; }
-  .snapshot-meta dd { @apply m-0 mt-1 break-all; }
+  .eyebrow { @apply font-mono text-overline uppercase text-brand-fg; }
+  .actions { @apply flex flex-wrap items-center gap-2; }
+  .upload-progress { @apply block h-1.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-surface-3; }
+  .upload-progress::-webkit-progress-bar { @apply bg-surface-3; }
+  .upload-progress::-webkit-progress-value { background: var(--dt-gradient-trace); transition: width var(--dt-duration-base) var(--dt-ease-standard); }
+  .upload-progress::-moz-progress-bar { background: var(--dt-gradient-trace); }
 
-  /* Architecture explorer (Phase 6). Re-themed only; the workspace redesign is AURA 6. */
-  .shell-wide { @apply mx-auto w-full max-w-[1800px] px-4 sm:px-6; }
-  .run-switcher { @apply w-full min-w-0 max-w-md; }
-  .run-switcher select { @apply w-full min-w-0 truncate; }
-  .explorer-grid { @apply grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)_360px]; }
-  .explorer-side { @apply min-w-0 space-y-4 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:pr-1; }
-  .explorer-main { @apply min-w-0 space-y-2; }
-  .explorer-inspector { @apply min-w-0 overflow-x-hidden rounded-lg border border-border bg-surface-1 p-4 lg:col-span-2 xl:col-span-1 xl:max-h-[calc(100vh-11rem)] xl:overflow-y-auto; }
-  .side-section { @apply space-y-2 rounded-lg border border-border bg-surface-1 p-4; }
+  /* Explorer controls (left panel). */
+  .run-switcher { @apply w-full min-w-0 sm:w-80; }
+  .side-section { @apply space-y-2.5; }
+  .side-section + .side-section { @apply border-t border-border pt-4; }
   .side-title { @apply text-body-strong text-fg; }
-  .notice-info { @apply flex items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-small text-fg-muted; }
-  .notice-warn { @apply flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-small text-fg; }
-  .notice-warn svg { @apply text-warning; }
-  .view-bar { @apply flex flex-wrap items-center gap-3 text-body text-fg-muted; }
-  .graph-frame { @apply relative h-[62vh] min-h-[420px] overflow-hidden rounded-lg border border-border bg-canvas lg:h-[calc(100vh-15rem)]; }
+  .choice-group { @apply grid gap-1.5 border-0 p-0; }
+  .choice-group legend { @apply mb-1.5 font-mono text-overline uppercase text-fg-subtle; }
+  .choice { @apply flex min-h-6 cursor-pointer items-center gap-2 text-small font-normal text-fg-muted hover:text-fg; }
+  .choice input { @apply size-4 cursor-pointer rounded-sm accent-brand-solid; }
+  .notice-info { @apply flex items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-1.5 text-small text-fg-muted; }
+  .notice-info svg { @apply shrink-0 text-highlight-fg; }
+  .notice-warn { @apply flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft px-3 py-1.5 text-small text-fg; }
+  .notice-warn svg { @apply mt-0.5 shrink-0 text-warning; }
+  .view-bar { @apply flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-muted; }
+
+  /* Canvas frame and React Flow theming through its --xy-* variables (patterns/graphs.md). */
+  .graph-frame { @apply relative h-full min-h-[420px] overflow-hidden rounded-lg border border-border bg-canvas; }
   .graph-frame-fullscreen { @apply fixed inset-0 z-modal h-screen rounded-none border-0; }
   .graph-frame:fullscreen { @apply h-screen rounded-none; }
-  .graph-toolbar { @apply flex gap-1 rounded-md border border-border-strong bg-surface-2/90 p-1 shadow-md; }
-  .graph-tool { @apply grid size-8 place-items-center rounded-sm text-fg-muted transition-colors duration-fast hover:bg-surface-3 hover:text-fg; }
-  .graph-legend { @apply hidden gap-4 rounded-md border border-border bg-surface-1/90 px-3 py-2 text-caption text-fg-muted md:flex; }
+  .graph-frame .react-flow {
+    --xy-background-color: transparent;
+    --xy-node-border-radius: var(--dt-radius-md);
+    --xy-edge-stroke-default: rgb(var(--dt-graph-edge));
+    --xy-edge-stroke-selected-default: rgb(var(--dt-highlight));
+    --xy-controls-button-background-color-default: rgb(var(--dt-bg-surface-2));
+    --xy-controls-button-background-color-hover-default: rgb(var(--dt-bg-surface-3));
+    --xy-controls-button-color-default: rgb(var(--dt-fg-muted));
+    --xy-controls-button-color-hover-default: rgb(var(--dt-fg));
+    --xy-controls-button-border-color-default: rgb(var(--dt-border-strong));
+    --xy-controls-box-shadow-default: var(--dt-shadow-md);
+    --xy-minimap-background-color-default: rgb(var(--dt-bg-surface-1));
+    --xy-minimap-mask-stroke-color-default: rgb(var(--dt-border-strong));
+    --xy-minimap-node-background-color-default: rgb(var(--dt-fg-subtle));
+    --xy-attribution-background-color-default: transparent;
+    --xy-selection-background-color-default: var(--dt-highlight-soft);
+    --xy-selection-border-default: 1px dashed rgb(var(--dt-highlight));
+    font-family: var(--dt-font-sans);
+  }
+  .graph-frame .react-flow__controls { @apply overflow-hidden rounded-md border border-border-strong; }
+  .graph-frame .react-flow__controls-button { @apply size-8 border-b border-border-strong p-1.5; }
+  .graph-frame .react-flow__controls-button svg { fill: currentColor; }
+  .graph-frame .react-flow__minimap { @apply overflow-hidden rounded-md border border-border-strong shadow-md; }
+  .graph-toolbar { @apply flex gap-0.5 rounded-md border border-border-strong bg-surface-2/90 p-0.5 shadow-md backdrop-blur-sm; }
+  .graph-tool { @apply grid size-8 place-items-center rounded-sm text-fg-muted transition-colors duration-fast hover:bg-surface-3 hover:text-fg aria-pressed:bg-surface-3 aria-pressed:text-fg; }
+  .graph-legend { @apply hidden gap-4 rounded-md border border-border bg-surface-1/90 px-3 py-2 text-caption text-fg-muted shadow-sm backdrop-blur-sm xl:flex; }
+  .graph-legend ul { @apply flex flex-wrap gap-x-3 gap-y-1; }
   .graph-legend li { @apply flex items-center gap-1.5; }
   .legend-dot { @apply inline-block size-2.5 rounded-full; }
   .legend-line { @apply inline-block w-5 border-t-2 border-graph-file; }
   .legend-dotted { @apply border-dotted border-graph-edge-type; }
   .legend-dashed { @apply border-dashed border-graph-unresolved; }
-  .graph-node { @apply w-[230px] rounded-md border border-border-strong bg-surface-1 px-3 py-2 text-left text-small text-fg shadow-sm transition-opacity duration-base; }
+  .legend-route { @apply border-dashed border-graph-route; }
+  .legend-cycle { @apply border-graph-cycle; }
+
+  /* Node cards: kind stripe + icon + label + meta; selection is a cyan ring (MASTER §1 kind stripes). */
+  .graph-node { @apply w-[230px] rounded-md border border-border-strong bg-surface-1 px-3 py-2 text-left text-small text-fg shadow-sm
+    transition-[opacity,box-shadow,border-color,transform] duration-base ease-standard hover:border-fg-subtle hover:shadow-md; }
   .graph-node-file { @apply border-l-[3px] border-l-graph-file; }
   .graph-node-module { @apply border-l-[3px] border-l-graph-module; }
   .graph-node-symbol { @apply border-l-[3px] border-l-graph-symbol; }
@@ -137,34 +149,43 @@
   .graph-node-label { @apply truncate font-medium; }
   .graph-node-meta { @apply mt-1 flex items-center gap-1.5 text-caption text-fg-subtle; }
   .graph-node-badge { @apply rounded-sm bg-surface-3 px-1 py-px text-fg-muted; }
-  .graph-edge-label { @apply pointer-events-none absolute rounded-sm border border-border-strong bg-surface-2 px-1.5 py-px text-caption text-fg; }
+  .graph-edge-label { @apply pointer-events-none absolute rounded-sm border border-border-strong bg-surface-2 px-1.5 py-px text-caption text-fg shadow-xs; }
   .graph-edge-label-selected { @apply border-highlight/60 text-highlight-fg; }
   .react-flow__node:focus-visible { @apply outline outline-2 outline-ring; }
+  .react-flow__node:focus-visible .graph-node { @apply ring-2 ring-highlight; }
+
+  /* Confidence and status pills (typed map in lib/state-classes.ts). */
   .pill { @apply inline-flex shrink-0 rounded-sm border border-border bg-surface-3 px-1.5 py-px text-caption text-fg-muted; }
   .pill-high { @apply border-success/30 bg-success-soft text-success; }
   .pill-medium { @apply border-highlight/30 bg-highlight-soft text-highlight-fg; }
   .pill-low { @apply border-warning/30 bg-warning-soft text-warning; }
   .pill-none { @apply border-danger/30 bg-danger-soft text-danger; }
-  .result-list { @apply max-h-72 space-y-1 overflow-y-auto; }
-  .result-row { @apply flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-body hover:bg-surface-3; }
-  .tree { @apply max-h-96 overflow-auto text-body; }
+
+  /* Search results and file tree. */
+  .result-list { @apply max-h-72 space-y-0.5 overflow-y-auto; }
+  .result-row { @apply flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-small transition-colors duration-fast hover:bg-surface-3; }
+  .tree { @apply max-h-[28rem] overflow-auto text-small; }
   .tree-level { @apply ml-3 border-l border-border pl-1; }
-  .tree-row { @apply flex min-h-7 w-full cursor-pointer items-center gap-1.5 rounded-sm px-1 py-0.5 text-left text-fg-muted hover:bg-surface-3 hover:text-fg; }
+  .tree-row { @apply flex min-h-7 w-full cursor-pointer items-center gap-1.5 rounded-sm px-1 py-0.5 text-left text-fg-muted transition-colors duration-fast hover:bg-surface-3 hover:text-fg; }
   .tree summary { list-style: none; }
   .tree summary::-webkit-details-marker { display: none; }
+  .tree-chevron { transition: transform var(--dt-duration-fast) var(--dt-ease-standard); }
   details[open] > summary .tree-chevron { transform: rotate(90deg); }
   .tree-file-selected { @apply bg-brand-soft text-fg; }
-  .eyebrow { @apply font-mono text-overline uppercase text-brand-fg; }
+
+  /* Inspector. */
   .inspector-title { @apply mt-1 whitespace-normal break-all text-h4; }
-  .inspector-fields { @apply grid gap-2 text-body; }
+  .inspector-fields { @apply grid gap-2.5 text-small; }
   .inspector-fields dt { @apply text-caption text-fg-subtle; }
-  .inspector-fields dd { @apply m-0 min-w-0; overflow-wrap: anywhere; }
+  .inspector-fields dd { @apply m-0 mt-0.5 min-w-0 text-fg; overflow-wrap: anywhere; }
   .inspector-section { @apply border-t border-border pt-3; }
-  .inspector-list { @apply max-h-56 space-y-1 overflow-y-auto text-small; }
-  .relation-row { @apply flex min-h-7 w-full items-center gap-1.5 rounded-sm px-1 py-1 text-left text-small hover:bg-surface-3; }
+  .inspector-list { @apply max-h-56 space-y-0.5 overflow-y-auto text-small; }
+  .relation-row { @apply flex min-h-7 w-full items-center gap-1.5 rounded-sm px-1.5 py-1 text-left text-small transition-colors duration-fast hover:bg-surface-3; }
   .relation-kind { @apply shrink-0 text-fg-subtle; }
   .relation-ends { @apply flex items-center gap-2 text-body; }
   .evidence { @apply max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-canvas p-2 font-mono text-code-sm text-fg; }
+
+  /* Metrics. */
   .stat-grid { @apply grid grid-cols-2 gap-2; }
   .stat { @apply rounded-md border border-border bg-canvas/60 px-3 py-2; }
   .stat dt { @apply text-caption text-fg-subtle; }
@@ -177,4 +198,43 @@
   .metric-table th:first-child { @apply w-3/5; }
   .metric-table td { @apply truncate py-0.5 font-mono tabular-nums; }
   .cycle-row { @apply rounded-md border border-danger/30 bg-danger-soft p-3; }
+
+  /* Brand surfaces (components/brand/BrandEffects.tsx). Landing and auth only. */
+  .border-beam {
+    padding: 1px;
+    overflow: hidden;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: 0.85;
+  }
+  /* A square conic layer, rotated by transform only, so the animation runs on the compositor. */
+  .border-beam::before {
+    content: "";
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 200vmax; height: 200vmax;
+    margin: -100vmax 0 0 -100vmax;
+    background: conic-gradient(transparent 0deg 300deg, rgb(var(--dt-highlight)) 330deg, rgb(var(--dt-brand)) 350deg, transparent 360deg);
+    animation: beam-spin var(--beam-duration, 9s) linear infinite paused;
+  }
+  /* The beam travels only while the framed element is hovered or focused: a micro-interaction, not a constant repaint. */
+  .beam-host:hover .border-beam::before, .beam-host:focus-within .border-beam::before { animation-play-state: running; will-change: transform; }
+  .spotlight { animation: spotlight-in 1.6s var(--dt-ease-emphasized) 0.2s both; }
+  .landing-rise { animation: rise 0.6s var(--dt-ease-emphasized) both; }
+  .hero-glow { animation: glow-in 1.2s var(--dt-ease-emphasized) both; }
+}
+
+@keyframes beam-spin { to { transform: rotate(360deg); } }
+@keyframes spotlight-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes glow-in { from { opacity: 0; } to { opacity: 0.25; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .border-beam::before { animation: none; }
+  .border-beam { opacity: 0.4; }
+  .landing-rise, .spotlight, .hero-glow { animation: none; }
+}
+@media (forced-colors: active) {
+  .border-beam, .hero-glow { display: none; }
 }

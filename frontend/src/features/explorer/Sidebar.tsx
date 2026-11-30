@@ -9,6 +9,7 @@ import { useRequest } from "./useRequest";
 
 type Scope = { projectId: string; runId: string };
 export const SEARCH_DEBOUNCE_MS = 300;
+export const SEARCH_INPUT_ID = "explorer-search";
 
 /** Debounced server-side node search. Each new term aborts the previous request. */
 export const SearchPanel = memo(function SearchPanel({ scope, onPick }: { scope: Scope; onPick: (node: GraphNode) => void }) {
@@ -23,7 +24,7 @@ export const SearchPanel = memo(function SearchPanel({ scope, onPick }: { scope:
   return <section className="side-section" aria-label="Search">
     <label className="relative">Search nodes
       <Search size={15} className="pointer-events-none absolute bottom-2.5 left-3 text-fg-subtle" aria-hidden/>
-      <Input type="search" value={text} onChange={e => setText(e.target.value)} placeholder="File, symbol or package"
+      <Input id={SEARCH_INPUT_ID} type="search" value={text} onChange={e => setText(e.target.value)} placeholder="File, symbol or package" aria-keyshortcuts="Control+F Meta+F"
         className="pl-9" maxLength={200} aria-describedby="search-help"/></label>
     <p id="search-help" className="muted text-xs">Matches labels, paths and qualified names across the whole graph.</p>
     {term.length >= 2 && (results.error ? <p role="alert">{results.error}</p> : !results.data ?

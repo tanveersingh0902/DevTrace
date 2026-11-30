@@ -4,6 +4,7 @@ import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from "
 import { auth, authClient, apiClient } from "../../lib/api-client";
 import { AppRoutes } from "../../app/AppRoutes";
 import { polling } from "../repositories/useJobPolling";
+import { answerConfirm } from "../../test/confirm";
 import type { GraphEdge, GraphNode } from "../../lib/contracts";
 
 const pid = "aaaaaaaa-aaaa-4aaa-baaa-aaaaaaaaaaaa";
@@ -138,7 +139,7 @@ describe("analysis workflow", () => {
     const listing = calls.find(c => c.url.endsWith("/analysis-runs") && c.method === "get")!;
     expect(listing.params.repository_source_id).toBe(rid);
     click("Analyze snapshot");
-    await screen.findByText("Structural analysis queued");
+    await screen.findByText("Structural analysis queued", {}, { timeout: 5000 });
     const submit = calls.find(c => c.method === "post" && c.url.endsWith("/analysis-runs"))!;
     expect(JSON.parse(submit.config.data)).toEqual({ snapshot_id: sid });
     expect(submit.config.headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
@@ -181,7 +182,6 @@ describe("analysis workflow", () => {
 
   it("offers cancellation while generating and retry after failure, with failure codes", async () => {
     let state = "running";
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     apiClient.defaults.adapter = serve("MEMBER", ({ url, method }) => {
       if (url === runBase + "/summary") return [200, explorerSummary(state)];
       if (url === runBase + "/graph/status") return [200, graphStatus(state, "EXTRACTING", { error_code: state === "failed" ? "graph_integrity" : null })];
@@ -191,7 +191,7 @@ describe("analysis workflow", () => {
     });
     display(explorer);
     fireEvent.click(await screen.findByRole("button", { name: "Cancel generation" }));
-    expect(confirm).toHaveBeenCalled();
+    await answerConfirm(true);
     expect(await screen.findByText(/graph failed integrity validation/)).toBeInTheDocument();
     click("Retry generation");
     await screen.findByRole("button", { name: "Cancel generation" });
@@ -307,7 +307,7 @@ describe("interactive explorer", () => {
     expect(await within(edgePanel).findByText("Medium confidence")).toBeInTheDocument();
     expect(within(edgePanel).getByText("Type-only (erased at compile time)")).toBeInTheDocument();
     expect(within(edgePanel).getByText("Line 4:1–4:25 (line:byte column)")).toBeInTheDocument();
-    expect(within(edgePanel).getByText('import { x } from "./b"')).toBeInTheDocument();
+    expect(within(edgePanel).getByText((_, element) => element?.tagName === "PRE" && element.textContent === 'import { x } from "./b"')).toBeInTheDocument();
     expect(within(edgePanel).getByText(/does not show observed runtime execution/)).toBeInTheDocument();
     expect(location).toContain("edge=e2");
     expect(calls.some(c => c.url === runBase + "/graph/edges/e2")).toBe(true);
@@ -424,7 +424,7 @@ describe("execution flow", () => {
         summary: { nodes: 10, relationships: 12, recursive_components: 0 }, truncated: true }];
     });
     display(explorer + "?view=flow");
-    fireEvent.change(await screen.findByLabelText("Inspect relationship"), { target: { value: "site" } });
+    fireEvent.click(await screen.findByRole("button", { name: /dispatch\[key\]/ }));
     expect(await screen.findByText("dynamic callee binding")).toBeInTheDocument();
     expect(screen.getByText(/Truncated view/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Generate execution flow" })).toBeNull();

@@ -1,14 +1,8 @@
 import type { GraphConfidence, GraphNodeKind } from "./contracts";
 
 // Complete, literal class names per state. Tailwind only emits classes it can find verbatim in source, so building
-// them by concatenation ("stage-" + state) silently removed these styles from production CSS (AURA 0 finding F-01).
-
-export type StepState = "done" | "current" | "pending";
-export const STAGE_CLASS: Record<StepState, string> = {
-  done: "stage stage-done",
-  current: "stage stage-current",
-  pending: "stage stage-pending"
-};
+// them by concatenation ("pill-" + state) silently removed these styles from production CSS (AURA 0 finding F-01).
+// Job stages use the typed map inside components/patterns/Primitives.tsx (Stepper) since AURA 4.
 
 export const CONFIDENCE_PILL_CLASS: Record<GraphConfidence, string> = {
   high: "pill pill-high",

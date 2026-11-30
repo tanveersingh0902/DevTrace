@@ -1,9 +1,10 @@
-import { CircleCheck, CircleDot, Circle } from "lucide-react";
+import { Ban, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { DescriptionList, RelativeTime, Stepper, type StepState } from "@/components/patterns/Primitives";
 import type { JobDetail } from "../../lib/contracts";
-import { shortId, stageLabel, stages, when } from "./labels";
-import { STAGE_CLASS } from "@/lib/state-classes";
+import { shortId, stageLabel, stages } from "./labels";
 
 /** Shows the worker-reported stage. No percentage is shown because the backend reports none. */
 export function JobMonitor({ job, error, exhausted, resume, cancel, busy }: {
@@ -12,24 +13,28 @@ export function JobMonitor({ job, error, exhausted, resume, cancel, busy }: {
 }) {
   const current = stages.indexOf(job.stage);
   const waiting = job.status === "QUEUED" && job.attempt_count > 0;
-  return <Card title={"Import " + shortId(job.id) + (job.status === "QUEUED" ? " is queued" : " is running")}
+  const steps = stages.slice(0, -1).map((stage, index) => {
+    const state: StepState = job.status === "QUEUED" ? (index === 0 ? "current" : "pending")
+      : index < current ? "done" : index === current ? "current" : "pending";
+    return { key: stage, label: stageLabel[stage], state };
+  });
+  return <Card className="border-highlight/30" title={"Import " + shortId(job.id) + (job.status === "QUEUED" ? " is queued" : " is running")}
     description={job.kind === "GITHUB_IMPORT" ? "GitHub " + (job.requested_ref ?? "default branch") : "Staged ZIP archive"}>
-    <ol className="stage-list" aria-label="Import progress">{stages.slice(0, -1).map((stage, index) => {
-      const state = job.status === "QUEUED" ? (index === 0 ? "current" : "pending")
-        : index < current ? "done" : index === current ? "current" : "pending";
-      return <li key={stage} className={STAGE_CLASS[state]} aria-current={state === "current" ? "step" : undefined}>
-        {state === "done" ? <CircleCheck size={16} aria-hidden/> : state === "current" ? <CircleDot size={16} aria-hidden/>
-          : <Circle size={16} aria-hidden/>}{stageLabel[stage]}</li>;
-    })}</ol>
-    <dl className="metadata flex-wrap"><div><dt>Attempt</dt><dd>{job.attempt_count} of {job.max_attempts}</dd></div>
-      <div><dt>Submitted</dt><dd>{when(job.created_at)}</dd></div>
-      {waiting && <div><dt>Next attempt</dt><dd>{when(job.available_at)}</dd></div>}</dl>
-    {job.cancel_requested && <p role="status">Cancellation requested. The worker stops at its next safe checkpoint.</p>}
-    {error && <p role="alert">Status updates paused: {error}</p>}
-    {exhausted && <p role="status">Automatic status updates stopped. Refresh to check again.</p>}
-    <div className="actions mt-4">
-      {(error || exhausted) && <Button variant="secondary" onClick={resume}>Refresh status</Button>}
-      {cancel && !job.cancel_requested && <Button variant="secondary" disabled={busy} onClick={cancel}>Cancel import</Button>}
+    <div className="space-y-4">
+      <Stepper label="Import progress" steps={steps}/>
+      <DescriptionList className="sm:grid-cols-3" items={[
+        { label: "Status", value: <StatusBadge status={job.status}>{job.status}</StatusBadge> },
+        { label: "Attempt", value: job.attempt_count + " of " + job.max_attempts },
+        { label: "Submitted", value: <RelativeTime value={job.created_at}/> },
+        ...(waiting ? [{ label: "Next attempt", value: <RelativeTime value={job.available_at}/> }] : [])
+      ]}/>
+      {job.cancel_requested && <p role="status" className="text-body text-highlight-fg">Cancellation requested. The worker stops at its next safe checkpoint.</p>}
+      {error && <p role="alert" className="text-body text-danger">Status updates paused: {error}</p>}
+      {exhausted && <p role="status" className="text-body text-fg-muted">Automatic status updates stopped. Refresh to check again.</p>}
+      {((error || exhausted) || (cancel && !job.cancel_requested)) && <div className="flex flex-wrap gap-2">
+        {(error || exhausted) && <Button variant="secondary" onClick={resume}><RotateCw aria-hidden/>Refresh status</Button>}
+        {cancel && !job.cancel_requested && <Button variant="secondary" disabled={busy} onClick={cancel}><Ban aria-hidden/>Cancel import</Button>}
+      </div>}
     </div>
   </Card>;
 }

@@ -34,6 +34,8 @@ export default defineConfig(({ command, mode }) => {
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
+      // Playwright specs (e2e/) run in a real browser, not in Vitest.
+      include: ["src/**/*.test.{ts,tsx}"],
       globals: true,
       css: true,
       // Explorer tests render React Flow in jsdom; allow headroom on loaded Windows machines.

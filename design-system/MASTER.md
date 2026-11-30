@@ -8,8 +8,7 @@
 | | |
 | --- | --- |
 | Version | 1.0.0 (AURA 1, 2026-11-30) |
-| Status | **Adopted in the frontend (AURA 2, 2026-11-30).** Tokens, fonts, themes and primitives are live; page and shell redesigns follow in AURA 3+. Showcase: `/design-system` (dev builds). |
-| Status | Approved for implementation in AURA 2. **Not yet wired into the app.** |
+| Status | **Adopted across the product (AURA 2–9, 2026-11-30).** Shell, pages, explorer workspace, motion, landing and auth follow this system; see [AURA 3–9 report](../docs/ui-ux/AURA_3_9.md). Showcase: `/design-system` (dev builds). |
 | Stack target | React 18.3 · Tailwind CSS 3.4 · shadcn/ui (Tailwind v3 registry) · Vite 5 |
 | Evidence | [AURA 0 audit](../docs/ui-ux/UI_AUDIT.md) · [contrast report](validation/contrast-report.md) · [dependency report](validation/dependency-compatibility.md) · [consistency report](validation/consistency-report.md) |
 
@@ -143,6 +142,3 @@ Adoption (done in AURA 2): `build-tokens.mjs` also writes mirrored copies to `fr
 `frontend/tailwind.preset.js` (the frontend Docker image copies only `frontend/`), and `--check` fails if any copy is stale.
 `frontend/tailwind.config.ts` uses the preset; the legacy cyan `accent` is removed. Components live in
 `frontend/src/components/ui/`; see [docs/ui-ux/AURA_2_FOUNDATION.md](../docs/ui-ux/AURA_2_FOUNDATION.md).
-Adoption (AURA 2): import `design-system/tokens/tokens.css` before the app stylesheet, add the preset to
-`frontend/tailwind.config.ts` (`presets: [preset]`), and remove the legacy `accent: #67e8f9` extension that would
-shadow the shadcn `accent` alias. See [integrations.md §Tailwind](integrations.md#tailwind-css).

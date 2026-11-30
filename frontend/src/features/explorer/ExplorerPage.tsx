@@ -1,6 +1,13 @@
 import { useCallback, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Circle, CircleCheck, CircleDot, Network } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Ban, GitCommitHorizontal, Network, RotateCw, Waypoints, Workflow } from "lucide-react";
+import { Select } from "@/components/ui/select";
+import { TabIndicator } from "@/components/motion";
+import { DescriptionList, RelativeTime, Stepper, type StepState } from "@/components/patterns/Primitives";
+import { usePageMeta, useShell } from "@/app/shell/context";
+import { confirm } from "@/lib/confirm";
+import { cn } from "@/lib/cn";
+import { projectCrumbs } from "../projects/ProjectPage";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "../../components/PageState";
@@ -17,7 +24,6 @@ import { useRequest } from "./useRequest";
 import { FlowWorkspace } from "./FlowWorkspace";
 import { Workspace } from "./Workspace";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { STAGE_CLASS } from "@/lib/state-classes";
 
 const conflictMessages = { job_finished: "This job has already finished.", job_not_retryable: "Only failed or cancelled jobs can be retried." };
 
@@ -41,12 +47,12 @@ function RunSwitcher({ projectId, repositoryId, runId, status }: {
   const runs = useRequest("runs:" + repositoryId + ":" + runId + ":" + (status ?? ""), signal => analysis.list(projectId, { repositoryId }, signal));
   const items = runs.data?.items ?? [];
   const known = items.some(item => item.id === runId);
-  return <label className="run-switcher">Analysis run
-    <select value={runId} disabled={!runs.data} onChange={event => navigate(explorerPath(projectId, repositoryId, event.target.value))}>
+  return <label className="run-switcher grid gap-1 text-caption text-fg-subtle">Analysis run
+    <Select size="sm" value={runId} disabled={!runs.data} className="font-mono text-code-sm" onChange={event => navigate(explorerPath(projectId, repositoryId, event.target.value))}>
       {!known && <option value={runId}>Run {shortId(runId)}</option>}
       {items.map(item => <option key={item.id} value={item.id}>
         {shortId(item.id)} · snapshot {shortId(item.snapshot_id)} · {runStatus[item.status]} · {when(item.created_at)}</option>)}
-    </select>
+    </Select>
     {runs.error && <span role="alert">{runs.error}</span>}
   </label>;
 }
@@ -54,13 +60,11 @@ function RunSwitcher({ projectId, repositoryId, runId, status }: {
 const STAGES: JobStage[] = ["QUEUED", "ACQUIRING", "EXTRACTING", "PUBLISHING"];
 function StageList({ status }: { status: GraphStatus }) {
   const current = STAGES.indexOf(status.stage);
-  return <ol className="stage-list" aria-label="Graph generation progress">{STAGES.map((stage, index) => {
-    const state = status.status === "queued" ? (index === 0 ? "current" : "pending")
+  return <Stepper label="Graph generation progress" steps={STAGES.map((stage, index) => {
+    const state: StepState = status.status === "queued" ? (index === 0 ? "current" : "pending")
       : index < current ? "done" : index === current ? "current" : "pending";
-    return <li key={stage} className={STAGE_CLASS[state]} aria-current={state === "current" ? "step" : undefined}>
-      {state === "done" ? <CircleCheck size={16} aria-hidden/> : state === "current" ? <CircleDot size={16} aria-hidden/>
-        : <Circle size={16} aria-hidden/>}{graphStage[stage]}</li>;
-  })}</ol>;
+    return { key: stage, label: graphStage[stage], state };
+  })}/>;
 }
 
 /** Structural run lifecycle: polls queued/running runs and offers cancel, retry or re-run by role. */
@@ -81,26 +85,31 @@ function RunLifecycle({ project, run, refresh, poll }: {
   });
   return <Card title={"Structural analysis " + runStatus[run.status].toLowerCase()}
     description={"Snapshot " + shortId(run.snapshot_id) + " · analyzer " + safeText(run.analyzer_version, 40)}>
-    {active && <p role="status">{run.status === "queued" ? "Waiting for a worker to parse the snapshot." :
+    {active && <p role="status" className="text-body text-highlight-fg">{run.status === "queued" ? "Waiting for a worker to parse the snapshot." :
       "Parsing JavaScript and TypeScript sources. The graph can be generated once this completes."}</p>}
-    {run.status === "failed" && <p role="alert">{jobFailure(run.error_code)}</p>}
+    {active && <Stepper label="Analysis progress" steps={[
+      { key: "queued", label: "Waiting for a worker", state: run.status === "queued" ? "current" : "done" },
+      { key: "parsing", label: "Parsing sources", state: run.status === "running" ? "current" : "pending" },
+      { key: "graph", label: "Ready to build the graph", state: "pending" }]}/>}
+    {run.status === "failed" && <p role="alert" className="text-body text-danger">{jobFailure(run.error_code)}</p>}
     {run.status === "cancelled" && <p className="muted">This run was cancelled before it completed.</p>}
-    {poll.error && <p role="alert">Status updates paused: {poll.error}</p>}
-    {poll.exhausted && <p role="status">Automatic status updates stopped. Refresh to check again.</p>}
-    <dl className="metadata flex-wrap"><div><dt>Submitted</dt><dd>{when(run.created_at)}</dd></div>
-      <div><dt>Started</dt><dd>{when(run.started_at)}</dd></div><div><dt>Finished</dt><dd>{when(run.finished_at)}</dd></div></dl>
+    {poll.error && <p role="alert" className="text-body text-danger">Status updates paused: {poll.error}</p>}
+    {poll.exhausted && <p role="status" className="text-body text-fg-muted">Automatic status updates stopped. Refresh to check again.</p>}
+    <DescriptionList className="mt-4 sm:grid-cols-3" items={[{ label: "Submitted", value: <RelativeTime value={run.created_at}/> },
+      { label: "Started", value: <RelativeTime value={run.started_at}/> }, { label: "Finished", value: <RelativeTime value={run.finished_at}/> }]}/>
     <div className="actions mt-4">
-      {(poll.error || poll.exhausted) && <Button variant="secondary" onClick={poll.resume}>Refresh status</Button>}
+      {(poll.error || poll.exhausted) && <Button variant="secondary" onClick={poll.resume}><RotateCw aria-hidden/>Refresh status</Button>}
       {active && member && <Button variant="secondary" disabled={action.busy} onClick={() => action.run(async () => {
-        if (!window.confirm("Cancel this analysis run?")) return;
+        if (!(await confirm({ title: "Cancel this analysis run?", description: "The worker stops at its next safe checkpoint. You can run the analysis again later.",
+          confirmLabel: "Cancel analysis", cancelLabel: "Keep running", destructive: true }))) return;
         await analysis.cancel(project.id, run.id);
         refresh();
-      })}>Cancel analysis</Button>}
+      })}><Ban aria-hidden/>Cancel analysis</Button>}
       {!active && member && <Button disabled={action.busy} onClick={retry}>
         {canRetryRun(project.role) ? "Retry analysis" : "Run analysis again"}</Button>}
       {!member && !active && <p className="muted text-sm">Viewers cannot start analysis. Ask a project member.</p>}
     </div>
-    {action.error && <p role="alert">{action.error}</p>}
+    {action.error && <p role="alert" className="mt-3 text-body text-danger">{action.error}</p>}
   </Card>;
 }
 
@@ -127,7 +136,7 @@ function GraphLifecycle({ project, run }: { project: Project; run: AnalysisRun }
   });
 
   if (summary.error) return <ErrorState title="Graph status unavailable" description={summary.error} onRetry={summary.reload}/>;
-  if (!summary.data) return <LoadingState title="Checking dependency graph"/>;
+  if (!summary.data) return <LoadingState title="Checking dependency graph" lines={4}/>;
   if (state === "completed") return <Workspace projectId={p} runId={run.id}/>;
   const current = status.data;
   const failure = terminal.data;
@@ -136,24 +145,25 @@ function GraphLifecycle({ project, run }: { project: Project; run: AnalysisRun }
     {state === "not_started" && (member ? <p className="muted">Structural analysis completed with{" "}
       {run.counts?.files ?? 0} files. Generate the graph to explore it.</p> :
       <p className="muted">No graph has been generated yet. Viewers cannot start generation; ask a project member.</p>)}
-    {active && (current ? <StageList status={current}/> : <p role="status">Checking graph progress…</p>)}
-    {state === "failed" && <p role="alert">Graph generation failed. {jobFailure(failure?.error_code ?? null)}</p>}
+    {active && (current ? <StageList status={current}/> : <p role="status" className="text-body text-highlight-fg">Checking graph progress…</p>)}
+    {state === "failed" && <p role="alert" className="text-body text-danger">Graph generation failed. {jobFailure(failure?.error_code ?? null)}</p>}
     {state === "cancelled" && <p className="muted">Graph generation was cancelled.</p>}
-    {status.error && <p role="alert">Status updates paused: {status.error}</p>}
-    {status.exhausted && <p role="status">Automatic status updates stopped. Refresh to check again.</p>}
+    {status.error && <p role="alert" className="text-body text-danger">Status updates paused: {status.error}</p>}
+    {status.exhausted && <p role="status" className="text-body text-fg-muted">Automatic status updates stopped. Refresh to check again.</p>}
     <div className="actions mt-4">
-      {(status.error || status.exhausted) && <Button variant="secondary" onClick={status.resume}>Refresh status</Button>}
+      {(status.error || status.exhausted) && <Button variant="secondary" onClick={status.resume}><RotateCw aria-hidden/>Refresh status</Button>}
       {member && state === "not_started" && <Button disabled={action.busy} onClick={() => keyed(k => graph.submit(p, run.id, k))}>
         <Network size={16}/>{action.busy ? "Queuing…" : "Generate graph"}</Button>}
       {member && active && <Button variant="secondary" disabled={action.busy} onClick={() => action.run(async () => {
-        if (!window.confirm("Cancel graph generation?")) return;
+        if (!(await confirm({ title: "Cancel graph generation?", description: "You can retry generation afterwards.",
+          confirmLabel: "Cancel generation", cancelLabel: "Keep generating", destructive: true }))) return;
         await graph.cancel(p, run.id);
         setRevision(n => n + 1);
       })}>Cancel generation</Button>}
       {member && (state === "failed" || state === "cancelled") &&
-        <Button disabled={action.busy} onClick={() => keyed(k => graph.retry(p, run.id, k))}>Retry generation</Button>}
+        <Button disabled={action.busy} onClick={() => keyed(k => graph.retry(p, run.id, k))}><RotateCw aria-hidden/>Retry generation</Button>}
     </div>
-    {action.error && <p role="alert">{action.error}</p>}
+    {action.error && <p role="alert" className="mt-3 text-body text-danger">{action.error}</p>}
   </Card>;
 }
 
@@ -167,29 +177,52 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
     data => isActiveStatus(data.status));
   const data = run.data;
   const base = "/projects/" + p + "/repositories/" + repositoryId;
+  const shell = useShell();
+  // The dependency view's URL is kept while the flow view is open, so switching back restores it (AURA 0 U-09).
+  const [dependencyQuery, setDependencyQuery] = useState("");
+  usePageMeta(projectCrumbs(project, { label: "Repositories", to: "/projects/" + p + "/repositories" },
+    repository.data ? { label: safeText(repository.data.name, 80), to: base } : { label: "Repository", loading: true },
+    { label: "Run " + shortId(runId) }));
   if (run.error && !data) return <ErrorState title="Analysis run unavailable" description={run.error} onRetry={run.resume}/>;
   const mismatch = data && data.repository_source_id !== repositoryId;
-  return <div className="space-y-5">
-    <p className="breadcrumb"><Link to={"/projects/" + p + "/repositories"}>Repositories</Link> /{" "}
-      <Link to={base}>{repository.data ? safeText(repository.data.name, 120) : "Repository"}</Link> / Run {shortId(runId)}</p>
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0"><h2 className="text-2xl">Architecture explorer</h2>
-        {data && <p className="muted text-sm">Snapshot <span className="font-mono">{shortId(data.snapshot_id)}</span>
-          {data.source_revision && <> at commit <span className="font-mono">{safeText(data.source_revision, 40).slice(0, 12)}</span></>}
-          {" · "}<StatusBadge status={data.status}>{runStatus[data.status]}</StatusBadge></p>}
+  const completed = data?.status === "completed" && !mismatch;
+  const switchView = (flow: boolean) => {
+    if (flow === flowView) return;
+    if (flow) { setDependencyQuery(query.toString()); setQuery({ view: "flow" }); }
+    else setQuery(new URLSearchParams(dependencyQuery));
+  };
+  return <div className={cn("flex flex-col gap-3", completed && "lg:h-[calc(100dvh-var(--dt-layout-header-height)-1.5rem)]",
+    completed && shell.focusMode && "lg:h-[calc(100dvh-1.5rem)]")}>
+    {!shell.focusMode && <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0 space-y-1">
+        <p className="font-mono text-overline uppercase text-brand-fg">{repository.data ? safeText(repository.data.name, 80) : "Repository"}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 data-slot="page-title" tabIndex={-1} className="text-h2 text-fg outline-none">Architecture explorer</h1>
+          {data && <StatusBadge status={data.status}>{runStatus[data.status]}</StatusBadge>}
+        </div>
+        {data && <p className="flex flex-wrap items-center gap-x-2 text-small text-fg-muted">Snapshot <span className="font-mono">{shortId(data.snapshot_id)}</span>
+          {data.source_revision && <><span aria-hidden>·</span><GitCommitHorizontal className="size-3.5" aria-hidden/>commit{" "}
+            <span className="font-mono">{safeText(data.source_revision, 40).slice(0, 12)}</span></>}</p>}
       </div>
-      <RunSwitcher projectId={p} repositoryId={repositoryId} runId={runId} status={data?.status}/>
-    </div>
-    {!data ? <LoadingState title="Loading analysis run"/> : mismatch ?
+      <div className="flex flex-wrap items-end gap-3">
+        {completed && <nav aria-label="Explorer view" className="flex items-center gap-1 rounded-md border border-border bg-surface-1 p-1">
+          {[{ flow: false, label: "Dependencies", icon: Waypoints }, { flow: true, label: "Execution flow", icon: Workflow }].map(item =>
+            <button key={item.label} type="button" aria-pressed={flowView === item.flow} onClick={() => switchView(item.flow)}
+              className={cn("relative flex h-8 items-center gap-2 rounded-sm px-3 text-body-strong transition-colors duration-fast",
+                flowView === item.flow ? "bg-surface-3 text-fg" : "text-fg-muted hover:text-fg")}>
+              <item.icon className="size-4" aria-hidden/>{item.label}
+              {flowView === item.flow && <TabIndicator id="explorer-view" className="-bottom-1"/>}
+            </button>)}
+        </nav>}
+        <RunSwitcher projectId={p} repositoryId={repositoryId} runId={runId} status={data?.status}/>
+      </div>
+    </div>}
+    <div className="min-h-0 flex-1">
+    {!data ? <LoadingState title="Loading analysis run" lines={6}/> : mismatch ?
       <ErrorState title="Analysis run unavailable" description="This run belongs to a different repository."/> :
-      data.status === "completed" ? <>
-        <nav className="actions" aria-label="Explorer view">
-          <Button aria-pressed={!flowView} variant={flowView ? "secondary" : "primary"} onClick={() => setQuery({})}>Dependencies</Button>
-          <Button aria-pressed={flowView} variant={flowView ? "primary" : "secondary"} onClick={() => setQuery({ view: "flow" })}>Execution flow</Button>
-        </nav>
-        {flowView ? <FlowWorkspace key={data.id} project={project} runId={data.id}/> :
-          <GraphLifecycle key={data.id} project={project} run={data}/>}
-      </> :
+      data.status === "completed" ? (flowView ? <FlowWorkspace key={data.id} project={project} runId={data.id}/> :
+          <GraphLifecycle key={data.id} project={project} run={data}/>) :
       <RunLifecycle project={project} run={data} refresh={() => setRevision(n => n + 1)} poll={run}/>}
+    </div>
   </div>;
 }
