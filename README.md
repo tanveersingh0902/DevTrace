@@ -45,8 +45,10 @@ metrics and diagnostics, a security sweep, CI/CD and a native production guide:
 Phase 8 adds a grounded AI assistant (Explorer → **AI assistant**). It explains files,
 symbols, architecture, execution flows and potential change impact, and every claim cites
 verified lines of the pinned snapshot. It is disabled by default (`AI_PROVIDER=disabled`)
-and runs on the existing worker. Live-provider acceptance is **pending**: OpenAI currently
-returns HTTP 429 and Ollama is not installed. See [Phase 8 milestones](docs/PHASE_8_MILESTONES.md)
+and runs on the existing worker. Supported providers are OpenAI, Google Gemini, Groq and
+loopback Ollama, with exactly one active at a time and no cross-provider fallback
+([provider guide](docs/AI_PROVIDERS.md)). Live-provider acceptance is **pending**: no provider
+has passed a live smoke test on this workstation. See [Phase 8 milestones](docs/PHASE_8_MILESTONES.md)
 for settings, the Windows smoke command, limits and the live acceptance steps. Provider keys belong only in
 the backend environment, never browser `VITE_` variables or committed files.
 
@@ -72,7 +74,7 @@ flowchart LR
     Worker[Durable worker] --> DB
     Worker --> Storage[Immutable snapshots]
     API --> Storage
-    Worker --> Provider[OpenAI or loopback Ollama]
+    Worker --> Provider[OpenAI / Gemini / Groq or loopback Ollama]
 ```
 
 The design documents describe the worker, graph, and AI boundaries as well as the current API and schema. [Architecture](ARCHITECTURE.md) · [API design](API_DESIGN.md) · [Database design](DATABASE_DESIGN.md)

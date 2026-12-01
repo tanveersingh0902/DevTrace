@@ -4,6 +4,21 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ## Unreleased — 0.2.0-rc.1 candidate
 
+### Project PRISM — Multi-provider AI
+
+- Added Google Gemini (`generateContent`; key sent in a header) and Groq
+  (OpenAI-compatible) providers beside OpenAI and Ollama. No new dependencies.
+- Added per-provider default models, `GEMINI_API_KEY`, `GROQ_API_KEY`,
+  `AI_RESPONSE_FORMAT` (opt-in JSON-schema structured output) and
+  `AI_GEMINI_THINKING_BUDGET`. Production startup requires the active provider's key.
+- Classified provider-specific failures: Gemini HTTP 400 `API_KEY_INVALID`, Gemini and
+  Groq daily-quota 429s, Groq `json_validate_failed`/413/498, and a long `Retry-After`.
+- `/ai/status` and the assistant header now show the active provider and model, which
+  providers are configured, a project-scoped connection state, and where excerpts are sent.
+- There is never an automatic fallback to another provider. Queued questions fail with
+  `ai_configuration_changed` if the provider changes.
+- Added [AI providers](docs/AI_PROVIDERS.md) documentation.
+
 ### Phase 10 — Project LAUNCH
 
 - Added native Windows/Linux setup, startup, database control and diagnostic commands.

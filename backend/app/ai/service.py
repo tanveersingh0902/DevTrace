@@ -2,8 +2,10 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 
+from app.ai.provider import configured, credential
 from app.ai.retrieval import require_run
 from app.ai.security import redact
+from app.core.config import AI_CREDENTIALS
 from app.core.errors import ApplicationError
 from app.models.ai import AIConversation, AIMessage
 from app.models.analysis import AnalysisFile, StructuralEntry
@@ -132,10 +134,38 @@ def spending(db, settings, project_id, actor_id, now):
 def unavailable(settings):
     if settings.ai_provider == "disabled":
         return "ai_disabled"
-    if settings.ai_provider == "openai" and not (
-            settings.openai_api_key and settings.openai_api_key.get_secret_value().strip()):
+    if settings.ai_provider in AI_CREDENTIALS and credential(settings) is None:
         return "ai_credentials_missing"
     return None
+
+
+PROVIDERS = (("openai", "OpenAI", "hosted"), ("gemini", "Google Gemini", "hosted"),
+             ("groq", "Groq", "hosted"), ("ollama", "Ollama", "local"))
+# Last observed provider outcome -> coarse connection state. Other codes (cancellation,
+# revoked access, retrieval failures) say nothing about the provider and are ignored.
+CONNECTION = {"ai_invalid_citations": "connected", "ai_invalid_output": "connected",
+              "ai_output_limit": "connected", "ai_provider_rate_limited": "rate_limited",
+              "ai_provider_quota_exhausted": "quota_exhausted",
+              "ai_credentials_rejected": "credentials_rejected", "ai_provider_rejected": "request_rejected",
+              "ai_provider_unavailable": "unreachable", "ai_transport_error": "unreachable",
+              "ai_timeout": "unreachable"}
+
+
+def connection(db, settings, project_id, reason):
+    """Project-scoped: derived from this project's own requests, never other tenants' activity."""
+    if reason:
+        return dict(state="not_configured", code=reason, checked_at=None)
+    row = db.execute(
+        select(AIMessage.status, AIMessage.error_code, AIMessage.finished_at).join(AIConversation)
+        .where(AIConversation.project_id == project_id, AIMessage.provider == settings.ai_provider,
+               AIMessage.model == settings.ai_model, AIMessage.finished_at.is_not(None),
+               ((AIMessage.status == "completed") & AIMessage.input_tokens.is_not(None))
+               | AIMessage.error_code.in_(CONNECTION))
+        .order_by(AIMessage.finished_at.desc(), AIMessage.id.desc()).limit(1)).first()
+    if row is None:
+        return dict(state="unverified", code=None, checked_at=None)
+    return dict(state="connected" if row.status == "completed" else CONNECTION[row.error_code],
+                code=row.error_code, checked_at=row.finished_at.isoformat())
 
 
 def status(projects, settings, project_id):
@@ -150,8 +180,12 @@ def status(projects, settings, project_id):
         .where(AIConversation.creator_id == projects.actor_id, AIConversation.project_id == project_id,
                AIMessage.created_at >= now - timedelta(days=1))).one()
     reason, reserve = unavailable(settings), reservation(settings)
+    providers = [dict(id=key, label=label, kind=kind, configured=configured(settings, key),
+                      active=settings.ai_provider == key) for key, label, kind in PROVIDERS]
     return dict(enabled=reason is None, reason=reason, provider=settings.ai_provider,
                 model=settings.ai_model if reason is None else None, request_reservation=reserve,
+                providers=providers, connection=connection(projects.db, settings, project_id, reason),
+                response_format=settings.ai_response_format,
                 user=dict(reserved=int(user_spent), limit=user_cap),
                 project=dict(reserved=int(project_spent), limit=project_cap),
                 remaining_requests=max(0, min((user_cap - user_spent) // reserve,

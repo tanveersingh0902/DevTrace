@@ -1,7 +1,8 @@
 # Phase 8 — Grounded AI intelligence
 
 Status: **8.1–8.7 implemented and verified locally with deterministic test providers.
-Live-provider acceptance is PENDING** (OpenAI returns HTTP 429; Ollama is not installed).
+Live-provider acceptance is PENDING**: OpenAI quota is exhausted, Ollama is not installed, and
+there are no Gemini or Groq credentials (Project PRISM, see below).
 Date: 2026-11-30. This is not a released AI feature until the live gate below passes.
 
 ## Architecture
@@ -18,7 +19,8 @@ browser ──POST question──▶ API: authorize, validate selection, reserve
 worker ◀──claim (fence)──────┘
   1. re-authorize creator session + project membership
   2. retrieve: hash-verified snapshot source + graph/flow witnesses (bounded)
-  3. provider.complete(fixed instruction, JSON data)   ← real OpenAI / loopback Ollama only
+  3. provider.complete(fixed instruction, JSON data)   ← the one configured provider: OpenAI,
+                                                          Gemini, Groq or loopback Ollama
   4. validate JSON, resolve citation IDs to retrieved evidence, sanitize, redact
   5. re-authorize, check fence/deadline/cancel, publish "completed"
 browser ◀──SSE status/claim/done── API polls the persisted row, re-authorizing between events
@@ -136,11 +138,15 @@ dispatch, reflection and runtime wiring are explicitly unknown.
   questions and model prose are redacted. Sensitive files are skipped.
 - **No execution/tools**: no tool definitions are sent, tool calls fail closed, and repository
   code is never run.
-- **Mock isolation**: `AI_PROVIDER` accepts only `disabled|openai|ollama`. The worker
+- **Mock isolation**: `AI_PROVIDER` accepts only `disabled|openai|gemini|groq|ollama`. The worker
   constructs `JSONProvider` unless a test injects a double. No canned answer exists in
   production code.
 - **Failure handling**: 429 is retried within bounds, then shown as `ai_provider_rate_limited`.
   Quota, credential, timeout, transport and invalid-output failures each have a user message.
+  Provider-specific shapes are mapped in [AI providers](AI_PROVIDERS.md#failure-handling).
+- **No provider fallback (PRISM)**: one provider is active. Failures are reported, never retried
+  elsewhere. A queued question whose provider or model changed fails with `ai_configuration_changed`
+  without sending any request.
 
 ## Live-provider gate (PENDING)
 
@@ -159,6 +165,38 @@ $env:AI_PROVIDER = 'openai'; $env:AI_MODEL = 'gpt-4o-mini'   # or: ollama + an i
    **AI assistant** tab, and ask one question per type. Confirm that every citation opens
    the right lines, that Stop cancels, and that usage appears.
 3. Record the results here and change the status line above.
+
+## Project PRISM — multi-provider extension (2026-12-01)
+
+Branch `feature/prism-multi-provider-ai`. Google Gemini and Groq were added beside OpenAI and
+Ollama inside the existing `JSONProvider`, with no SDK or other new dependency, no migration and
+no change to retrieval or grounding semantics. See [AI providers](AI_PROVIDERS.md).
+
+| Requirement | Actual state |
+| --- | --- |
+| Gemini adapter | `generateContent` over httpx. Key in `x-goog-api-key`, never in the URL. System instruction, JSON MIME type, `thinkingConfig`, optional `responseSchema`. Thought parts are excluded from the answer, and thinking tokens are billed as output |
+| Groq adapter | OpenAI-compatible Chat Completions. `json_object` by default, `json_schema` opt-in |
+| Configuration | `AI_PROVIDER` ∈ `disabled/openai/gemini/groq/ollama`; per-provider default model; `GEMINI_API_KEY`, `GROQ_API_KEY`; `AI_RESPONSE_FORMAT`; `AI_GEMINI_THINKING_BUDGET`. Existing timeout, retry, input/output and daily budgets apply unchanged. Production startup refuses a hosted provider without a key |
+| Failure handling | Gemini 400 `API_KEY_INVALID` → `ai_credentials_rejected`; Gemini `…PerDay…` and Groq "per day" 429 → `ai_provider_quota_exhausted` (single attempt); Groq `json_validate_failed` → `ai_invalid_output`, 413 → `ai_input_limit`, 498 → retried outage; a `Retry-After` over 5 s is not waited for |
+| Status and UI | `/ai/status` adds `providers` (configured/active flags only), `connection` (project-scoped last provider outcome) and `response_format`. The assistant header shows the provider, model, connection badge, and where excerpts are sent |
+| Data boundaries | One active provider. No fallback after a failure. A provider or model switch fails queued questions with `ai_configuration_changed`, and nothing is sent. Only the active provider's key is sent |
+| Grounding, SSE, cancellation, usage | Unchanged code paths. End-to-end tests run all four modes through the real `JSONProvider` with a mocked Gemini/Groq HTTP host, and compare every citation with the exact span that was sent |
+| Live Gemini/Groq smoke | **Blocked**: no `GEMINI_API_KEY` or `GROQ_API_KEY` exists on this workstation. The smoke prints `ai_credentials_missing` and sends no request |
+| Live OpenAI smoke (regression) | Real request on 2026-12-01: `ai_provider_quota_exhausted`, the same account state as Phase 10. The refactored adapter still classifies OpenAI's real error correctly |
+
+PRISM verification on 2026-12-01 (Windows, local PostgreSQL 18, `devtrace_test`):
+
+| Check | Observed result |
+| --- | --- |
+| Full backend suite (`pytest`, `TEST_DATABASE_URL` set) | **442 tests: 441 passed, 1 skipped** (opt-in benchmark), 0 failed, 198 s |
+| New `test_ai_prism.py` | 53 tests: 49 adapter/config contract tests (mocked HTTP) and 4 PostgreSQL end-to-end tests (Gemini and Groq: four modes, citations, SSE, outsider/owner 404, status; failure-to-connection mapping; no rerouting after a provider switch) |
+| Existing AI tests | `test_ai_provider.py` 29, `test_ai.py`, `test_ai_eval.py` pass unchanged, apart from test doubles accepting the new `schema` keyword |
+| Ruff (`check app tests alembic`) | Passed |
+| ESLint, `tsc -b`, design-token check | Passed |
+| Vitest | 13 files, **108/108 passed** (7 new provider-status tests) |
+| Production build | Passed. Main bundle 99.13 kB gzip; the AI workspace remains a lazy chunk |
+| Playwright (desktop + mobile) | **27/27 passed**. No browser scenario renders the AI header, so the new header is covered by Vitest only |
+| Live Gemini / Groq | **Blocked**: no credentials |
 
 ## Verification (local, deterministic providers)
 

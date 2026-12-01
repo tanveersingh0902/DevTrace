@@ -65,7 +65,7 @@ class Capture:
     def __init__(self):
         self.calls = []
 
-    async def complete(self, *, instruction, context):
+    async def complete(self, *, instruction, context, schema=None):
         self.calls.append((instruction, context))
         first = json.loads(context)["repository_data"]["evidence"][0]["id"]
         return Completion(json.dumps(dict(abstained=False, claims=[dict(kind="fact", text="Declared here.",

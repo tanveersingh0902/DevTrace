@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BookOpen, CheckCheck, CornerDownLeft, MessageSquare, Plus, Sparkles, Square } from "lucide-react";
+import { BookOpen, CheckCheck, CornerDownLeft, Cpu, MessageSquare, Plus, Sparkles, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CodeBlock } from "@/components/CodeBlock";
@@ -10,7 +10,7 @@ import { IdeLayout } from "@/features/explorer/IdeLayout";
 import { safeText } from "@/features/explorer/labels";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/cn";
-import { ai, aiFailure, modes, type Citation, type Claim, type Message, type Mode, type Status, type Thread } from "./api";
+import { ai, aiFailure, connectionLabel, modes, type Citation, type Claim, type Message, type Mode, type Status, type Thread } from "./api";
 import { Markdown } from "./Markdown";
 
 const active = (m: Message) => m.status === "queued" || m.status === "running";
@@ -20,6 +20,26 @@ const starters: [string, string, Mode][] = [
   ["Execution flow", "Explain the possible execution flows and unresolved calls.", "flow"],
   ["Potential impact", "What could be affected by a change here? Show relationship evidence and uncertainty.", "impact"],
 ];
+
+/** Active provider, model and last observed connection state. Shows only server-reported availability, never credentials. */
+function ProviderStatus({ status }: { status: Status }) {
+  const active = status.providers?.find(x => x.active);
+  const label = active ? active.label : status.provider === "disabled" ? "AI disabled" : status.provider;
+  const connection = connectionLabel(status.connection?.state);
+  const available = status.providers?.filter(x => x.configured).map(x => x.label) ?? [];
+  const checked = status.connection?.checked_at ? new Date(status.connection.checked_at).toLocaleString() : null;
+  return <div className="flex min-w-0 flex-col items-end gap-1 text-right" aria-label="AI provider status">
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <Badge variant="brand"><Cpu className="mr-1 size-3" aria-hidden/>{safeText(label, 32)}</Badge>
+      <Badge variant={connection.tone} dot title={checked ? `Last provider response ${checked}` : undefined}>
+        <span role="status">{connection.text}</span></Badge>
+    </div>
+    {status.model && <p className="max-w-56 truncate font-mono text-caption text-fg-subtle" title={status.model}>{safeText(status.model, 120)}</p>}
+    {active?.kind === "hosted" && status.enabled && <p className="max-w-64 text-caption text-fg-subtle">Questions and cited excerpts are sent only to {safeText(active.label, 32)}.</p>}
+    {active?.kind === "local" && status.enabled && <p className="max-w-64 text-caption text-fg-subtle">Runs on this server; no code leaves it.</p>}
+    {available.length > 1 && <p className="max-w-64 text-caption text-fg-subtle">Available: {available.map(x => safeText(x, 32)).join(" · ")}. An administrator chooses the active provider.</p>}
+  </div>;
+}
 
 export default function AIWorkspace({ projectId: p, runId: run, revision }: { projectId: string; runId: string; revision: string }) {
   const [params, setParams] = useSearchParams();
@@ -132,7 +152,8 @@ export default function AIWorkspace({ projectId: p, runId: run, revision }: { pr
     <p>Facts describe source declarations. Inferences describe possibilities, including potential change impact.</p></div>;
   const center = <section aria-label="Grounded assistant" className="flex h-full min-h-[32rem] min-w-0 flex-col rounded-lg border border-border bg-surface-1">
     <header className="flex items-center gap-3 border-b border-border p-4"><Sparkles className="size-5 text-brand-fg" aria-hidden/>
-      <div><h2 className="text-body-strong text-fg">Grounded assistant</h2><p className="font-mono text-caption text-fg-subtle">Revision {safeText(revision, 12)} · source-backed answers</p></div></header>
+      <div className="min-w-0 flex-1"><h2 className="text-body-strong text-fg">Grounded assistant</h2><p className="font-mono text-caption text-fg-subtle">Revision {safeText(revision, 12)} · source-backed answers</p></div>
+      {status && <ProviderStatus status={status}/>}</header>
     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 lg:p-6">
       {loading && <LoadingState title="Loading conversation" lines={3}/>}
       {!loading && !messages.length && <div className="mx-auto max-w-xl space-y-5 py-6"><p className="font-mono text-overline uppercase text-brand-fg">Understand before you change</p>

@@ -108,6 +108,43 @@ describe("AI workspace", () => {
     expect([conversation, content, selection, mode]).toEqual([cid, "What could break?", { path: "src/math.ts" }, "impact"]);
   });
 
+  it("shows the active provider, model, connection state and where code is sent", async () => {
+    mocks.status.mockResolvedValue(status({ provider: "gemini", model: "gemini-2.5-flash",
+      providers: [{ id: "openai", label: "OpenAI", kind: "hosted", configured: true, active: false },
+        { id: "gemini", label: "Google Gemini", kind: "hosted", configured: true, active: true },
+        { id: "groq", label: "Groq", kind: "hosted", configured: false, active: false },
+        { id: "ollama", label: "Ollama", kind: "local", configured: true, active: false }],
+      connection: { state: "connected", code: null, checked_at: "2026-12-01T09:00:00Z" } }));
+    mount();
+    const panel = await screen.findByLabelText("AI provider status");
+    expect(within(panel).getByText("Google Gemini")).toBeInTheDocument();
+    expect(within(panel).getByText("gemini-2.5-flash")).toBeInTheDocument();
+    expect(within(panel).getByRole("status")).toHaveTextContent("Connected");
+    expect(within(panel).getByText(/sent only to Google Gemini/)).toBeInTheDocument();
+    expect(within(panel).getByText(/Available: OpenAI · Google Gemini · Ollama/)).toBeInTheDocument();
+    expect(panel.textContent).not.toMatch(/Groq/);
+  });
+
+  it.each([["quota_exhausted", "Quota exhausted"], ["credentials_rejected", "Credential rejected"],
+    ["rate_limited", "Rate limited"], ["unreachable", "Unreachable"], ["unverified", "Not yet verified"]] as const)(
+    "reports a %s provider connection", async (state, text) => {
+      mocks.status.mockResolvedValue(status({ provider: "groq", model: "llama-3.3-70b-versatile",
+        providers: [{ id: "groq", label: "Groq", kind: "hosted", configured: true, active: true }],
+        connection: { state, code: null, checked_at: null } }));
+      mount();
+      const panel = await screen.findByLabelText("AI provider status");
+      expect(within(panel).getByRole("status")).toHaveTextContent(text);
+      expect(within(panel).getByText("Groq")).toBeInTheDocument();
+    });
+
+  it("tells users a local provider keeps code on the server", async () => {
+    mocks.status.mockResolvedValue(status({ provider: "ollama", model: "qwen2.5-coder:7b",
+      providers: [{ id: "ollama", label: "Ollama", kind: "local", configured: true, active: true }],
+      connection: { state: "unverified", code: null, checked_at: null } }));
+    mount();
+    expect(await screen.findByText(/no code leaves it/)).toBeInTheDocument();
+  });
+
   it("surfaces provider rate limiting as a calm, specific failure", async () => {
     mocks.list.mockResolvedValue({ items: [], next_cursor: null });
     mocks.history.mockResolvedValue({ id: cid, title: "q", run_id: run, created_at: "x",

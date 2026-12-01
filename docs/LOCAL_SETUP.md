@@ -47,7 +47,8 @@ Generate a stable signing secret with the virtual environment's Python:
 `JWT_SIGNING_SECRET` in the private root `.env`. API and worker must share that value.
 Set `CORS_ORIGINS=https://localhost:5173`. Keep `VITE_API_BASE_URL` unset.
 Use absolute, private `SNAPSHOT_STORAGE_ROOT` and `ACQUISITION_TEMP_DIR` directories.
-Leave `AI_PROVIDER=disabled` until you have a working OpenAI account or local Ollama model.
+Leave `AI_PROVIDER=disabled` until you have a working OpenAI, Gemini or Groq key, or a local Ollama model.
+See [AI providers](AI_PROVIDERS.md) for each provider's settings and data handling.
 
 Install mkcert, then explicitly trust its local CA with `mkcert -install`.
 Create `.local/tls` (`New-Item -ItemType Directory -Force .local/tls` on Windows,
@@ -87,7 +88,8 @@ commands, not production service supervision.
 - Origin rejected: clear stale shell overrides and match `CORS_ORIGINS` to the exact HTTPS origin.
 - Jobs queued: start the worker with the same database and absolute storage paths as the API.
 - Port already used: stop the old development process; the frontend refuses silent port changes.
-- AI unavailable: run `python -m app.ai.smoke` using the backend virtual environment.
+- AI unavailable: run `python -m app.ai.smoke` using the backend virtual environment. It probes only
+  the configured `AI_PROVIDER` and prints a safe failure code.
   A configured provider is not proof that live requests work.
 
 For QA, set `TEST_DATABASE_URL` in the shell to the separate `_test` database,

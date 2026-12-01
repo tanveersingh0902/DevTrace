@@ -21,7 +21,7 @@ from sqlalchemy.exc import DBAPIError
 
 class TestProvider:
     __test__ = False
-    async def complete(self, *, instruction, context):
+    async def complete(self, *, instruction, context, schema=None):
         data = json.loads(context)
         refs = data["repository_data"]["evidence"]
         return Completion(json.dumps(dict(abstained=False, claims=[dict(kind="inference",

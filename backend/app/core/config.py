@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from tempfile import gettempdir
@@ -7,6 +8,13 @@ from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+# Hosted providers and the settings field holding their credential. Ollama is loopback-only.
+AI_CREDENTIALS = {"openai": "openai_api_key", "gemini": "gemini_api_key", "groq": "groq_api_key"}
+# Used only when AI_MODEL is not set. Operators should confirm current model availability.
+AI_DEFAULT_MODELS = {"openai": "gpt-4o-mini", "gemini": "gemini-2.5-flash",
+                     "groq": "llama-3.3-70b-versatile"}
 
 
 class Settings(BaseSettings):
@@ -89,10 +97,20 @@ class Settings(BaseSettings):
     graph_max_neighborhood_size: int = Field(default=500, ge=10, le=5000)
     graph_max_scc_report: int = Field(default=100, ge=1, le=500)
 
-    ai_provider: Literal["disabled", "openai", "ollama"] = "disabled"
+    ai_provider: Literal["disabled", "openai", "ollama", "gemini", "groq"] = "disabled"
+    # When AI_MODEL is unset, the active provider's default from AI_DEFAULT_MODELS is used.
     ai_model: str = Field(default="gpt-4o-mini", min_length=1, max_length=120,
                           pattern=r"^[a-zA-Z0-9._:/-]+$")
+    # Credentials are server-side only: never serialized to clients, logs or other providers.
     openai_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    # json_object: provider JSON mode (default). json_schema: also send the answer schema to
+    # providers that enforce it. Server-side validation is authoritative either way.
+    ai_response_format: Literal["json_object", "json_schema"] = "json_object"
+    # Gemini thinking tokens count against AI_MAX_OUTPUT_TOKENS. 0 disables thinking (Flash);
+    # -1 is Gemini's dynamic budget, for models that cannot disable thinking (Pro).
+    ai_gemini_thinking_budget: int = Field(default=0, ge=-1, le=4096)
     ai_timeout_seconds: float = Field(default=45, gt=0, le=120)
     ai_max_retries: int = Field(default=1, ge=0, le=2)
     ai_max_input_bytes: int = Field(default=24000, ge=256, le=64000)
@@ -103,6 +121,18 @@ class Settings(BaseSettings):
     ai_ollama_port: int = Field(default=11434, ge=1024, le=65535)
     ai_user_daily_tokens: int = Field(default=500000, ge=1000, le=10000000)
     ai_project_daily_tokens: int = Field(default=2000000, ge=1000, le=50000000)
+
+    @model_validator(mode="after")
+    def provider_defaults(self):
+        if "ai_model" not in self.model_fields_set:
+            self.ai_model = AI_DEFAULT_MODELS.get(self.ai_provider, self.ai_model)
+        # The Gemini model name is part of the request path: allow one optional models/ prefix only.
+        if self.ai_provider == "gemini" and not re.fullmatch(r"(models/)?[a-zA-Z0-9][a-zA-Z0-9._-]*",
+                                                             self.ai_model):
+            raise ValueError("AI_MODEL must be a plain Gemini model name such as gemini-2.5-flash.")
+        if self.ai_gemini_thinking_budget >= self.ai_max_output_tokens:
+            raise ValueError("AI_GEMINI_THINKING_BUDGET must be below AI_MAX_OUTPUT_TOKENS.")
+        return self
 
     @model_validator(mode="after")
     def lease_timing(self):
@@ -126,8 +156,9 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL must not use the development credentials")
         if self.log_level.upper() == "DEBUG":
             problems.append("LOG_LEVEL must not be DEBUG")
-        if self.ai_provider == "openai" and self.openai_api_key is None:
-            problems.append("OPENAI_API_KEY must be set when AI_PROVIDER=openai")
+        key = AI_CREDENTIALS.get(self.ai_provider)
+        if key and getattr(self, key) is None:
+            problems.append(f"{key.upper()} must be set when AI_PROVIDER={self.ai_provider}")
         if problems:
             raise ValueError("Unsafe production configuration: " + "; ".join(problems) + ".")
         return self

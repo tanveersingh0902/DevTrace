@@ -33,6 +33,20 @@ GUIDANCE = {
               "relationship witnesses. State that dynamic dispatch, reflection and runtime wiring are unknown.",
 }
 
+# Sent to providers only when AI_RESPONSE_FORMAT=json_schema; validate_answer stays authoritative.
+ANSWER_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["abstained", "claims", "uncertainty"],
+    "properties": {
+        "abstained": {"type": "boolean"},
+        "claims": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["kind", "text", "citations"],
+            "properties": {"kind": {"type": "string", "enum": ["fact", "inference"]},
+                           "text": {"type": "string"},
+                           "citations": {"type": "array", "items": {"type": "string"}}}}},
+        "uncertainty": {"type": "array", "items": {"type": "string"}},
+    },
+}
+
 _LINK = re.compile(r"!?\[([^\]\n]{0,300})\]\([^)\n]{0,2000}\)")
 _HTML = re.compile(r"</?[A-Za-z][^>\n]{0,500}>")
 _URL = re.compile(r"\b(?:https?|ftp|file|data|javascript):[^\s)>\]]*", re.I)
@@ -96,5 +110,6 @@ async def generate(provider, context, question, mode):
                     + context.limitations, context=context.metadata), None
     request = json.dumps(dict(question=redact(question), mode=mode,
                               repository_data=json.loads(context.serialize())), ensure_ascii=True)
-    result = await provider.complete(instruction=INSTRUCTION + "\n" + GUIDANCE[mode], context=request)
+    result = await provider.complete(instruction=INSTRUCTION + "\n" + GUIDANCE[mode], context=request,
+                                     schema=ANSWER_SCHEMA)
     return validate_answer(result.content, context, mode), result

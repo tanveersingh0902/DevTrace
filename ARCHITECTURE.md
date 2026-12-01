@@ -24,7 +24,7 @@ flowchart LR
   W --> NX[NetworkX]
   W --> DB
   W --> PA[AI provider adapter]
-  PA --> LLM[OpenAI / loopback Ollama]
+  PA --> LLM[OpenAI / Gemini / Groq / loopback Ollama]
 ```
 
 ## Responsibilities
@@ -103,7 +103,7 @@ over PostgreSQL rather than exposing raw storage or unbounded traversals. [Graph
 
 ## AI grounding
 
-Phase 8 implements this as `app.ai`: `provider` (OpenAI/loopback Ollama JSON transport),
+Phase 8 implements this as `app.ai`: `provider` (OpenAI, Gemini, Groq and loopback Ollama adapters behind one bounded JSON transport),
 `retrieval` (hash-verified, mode-aware lexical + graph/flow evidence), `grounding` (strict JSON,
 citation allow-list, sanitizing), `service` (private conversations, durable budget admission),
 `worker` (fenced, re-authorized generation inside the existing worker loop) and `security`
@@ -112,8 +112,9 @@ per-process limiter remains an additional guard. Live-provider acceptance is pen
 [Design and results](docs/PHASE_8_MILESTONES.md)
 
 An internal `LLMProvider` interface normalizes completion requests/results: text, provider,
-model, provider request ID where available, usage, and finish reason. OpenAI, Anthropic,
-and Gemini adapters sit behind it. Provider selection is deployment configuration.
+model, usage, and finish reason. OpenAI, Gemini, Groq and Ollama adapters sit behind it
+(Project PRISM). Provider selection is deployment configuration: one active provider, never an
+automatic fallback. See [AI providers](docs/AI_PROVIDERS.md).
 
 AI is snapshot-scoped: verify membership and completed run; retrieve selected nodes plus a
 capped graph neighborhood/diagnostics; include only necessary source excerpts with paths

@@ -53,6 +53,21 @@ Retry the provider smoke, then the [Phase 8 live checklist](PHASE_8_MILESTONES.m
 with API and worker sharing provider settings. Do not change the status to passed from
 deterministic tests alone.
 
+### PRISM addendum (2026-12-01)
+
+Gemini and Groq providers were added ([AI providers](AI_PROVIDERS.md),
+[Phase 8 PRISM section](PHASE_8_MILESTONES.md#project-prism--multi-provider-extension-2026-12-01)).
+Live results this session:
+
+| Probe | Result |
+| --- | --- |
+| `AI_PROVIDER=openai python -m app.ai.smoke` | Real request → `ai_provider_quota_exhausted` (unchanged account state) |
+| `AI_PROVIDER=gemini …smoke` | `ai_credentials_missing`; no key on this workstation, no request sent |
+| `AI_PROVIDER=groq …smoke` | `ai_credentials_missing`; no key on this workstation, no request sent |
+
+The live gate is still **blocked**. Any one working provider (OpenAI credit, a Gemini or Groq key,
+or a local Ollama model) can now close it.
+
 ## 10.3 AURA F4 and frontend
 
 - Below 1024 px, controls, inspector/evidence and analysis use existing Radix bottom
@@ -188,6 +203,7 @@ release artifacts.
 | Lighthouse | Rerun complete (§10.3); explorer CLS fixed; explorer performance below target |
 | Backup/restore + snapshot hash verification | Passed (§10.5) |
 | Live AI acceptance | **Blocked** (§10.2) |
+| PRISM regression (2026-12-01) | pytest 442 (441 passed, 1 skipped); Vitest 108/108; Playwright 27/27; Ruff, ESLint, tsc, tokens and build passed |
 
 The initial Vitest run had 90 passes and 11 failures: mobile panels were now modal while
 tests assumed inline access; viewport setup was corrected. Do not count that run as a pass.
@@ -213,8 +229,9 @@ it is not accepted as a completed QA gate.
 DevTrace is **not production ready**. Each blocker needs an owner action or a host this
 workstation does not provide:
 
-1. **Live AI.** Add credit to the OpenAI account (or install Ollama with a local model),
-   confirm `python -m app.ai.smoke` passes, then run the
+1. **Live AI.** Configure any one working provider: OpenAI credit, a `GEMINI_API_KEY`,
+   a `GROQ_API_KEY`, or Ollama with a local model ([AI providers](AI_PROVIDERS.md)).
+   Confirm `python -m app.ai.smoke` passes, then run the
    [Phase 8 live checklist](PHASE_8_MILESTONES.md#live-provider-gate-pending): all four
    modes, citation navigation, in-flight cancellation and recorded usage/budget.
 2. **Supervision.** On the target host, install the systemd units or Task Scheduler

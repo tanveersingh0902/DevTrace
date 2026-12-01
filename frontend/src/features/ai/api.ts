@@ -25,7 +25,29 @@ export type Status = {
   enabled: boolean; reason: string | null; provider: string; model: string | null; request_reservation: number;
   user: { reserved: number; limit: number }; project: { reserved: number; limit: number };
   remaining_requests: number; reported_usage: { input_tokens: number; output_tokens: number };
+  /** Availability only. Credentials never leave the server. */
+  providers?: ProviderInfo[];
+  connection?: { state: ConnectionState; code: string | null; checked_at: string | null };
+  response_format?: "json_object" | "json_schema";
 };
+export type ProviderInfo = { id: string; label: string; kind: "hosted" | "local"; configured: boolean; active: boolean };
+export type ConnectionState = "connected" | "unverified" | "not_configured" | "rate_limited" | "quota_exhausted"
+  | "credentials_rejected" | "request_rejected" | "unreachable";
+
+/** Coarse, project-scoped state from the most recent provider outcome. Tone maps to Aurora badge variants. */
+export function connectionLabel(state: ConnectionState | undefined): { text: string; tone: "success" | "warning" | "danger" | "neutral" } {
+  switch (state) {
+    case "connected": return { text: "Connected", tone: "success" };
+    case "unverified": return { text: "Not yet verified", tone: "neutral" };
+    case "rate_limited": return { text: "Rate limited", tone: "warning" };
+    case "quota_exhausted": return { text: "Quota exhausted", tone: "danger" };
+    case "credentials_rejected": return { text: "Credential rejected", tone: "danger" };
+    case "request_rejected": return { text: "Request rejected", tone: "warning" };
+    case "unreachable": return { text: "Unreachable", tone: "danger" };
+    case "not_configured": return { text: "Not configured", tone: "neutral" };
+    default: return { text: "Checking…", tone: "neutral" };
+  }
+}
 const base = (p: string) => `/projects/${p}`;
 const thread = (p: string, c: string) => `${base(p)}/ai/conversations/${c}`;
 
@@ -88,7 +110,7 @@ export function aiFailure(code: string | null) {
     ai_timeout: "The provider timed out. You can send a new request.",
     ai_invalid_citations: "The answer failed evidence validation and was not published.",
     ai_invalid_output: "The provider returned an invalid answer and it was not published.",
-    ai_transport_error: "The provider is unavailable. Check its connection or local Ollama service.",
+    ai_transport_error: "The provider could not be reached. An administrator can check its network connection or local Ollama service.",
     ai_provider_unavailable: "The provider is temporarily unavailable. Try again shortly.",
     ai_provider_rejected: "The provider rejected the request. No answer was published.",
     ai_credentials_missing: "The AI provider credential is unavailable. Ask an administrator to configure it.",
