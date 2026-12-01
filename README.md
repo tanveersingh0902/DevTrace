@@ -46,7 +46,8 @@ Phase 8 adds a grounded AI assistant (Explorer → **AI assistant**). It explain
 symbols, architecture, execution flows and potential change impact, and every claim cites
 verified lines of the pinned snapshot. It is disabled by default (`AI_PROVIDER=disabled`)
 and runs on the existing worker. Supported providers are OpenAI, Google Gemini, Groq and
-loopback Ollama, with exactly one active at a time and no cross-provider fallback
+loopback Ollama, through a server-configured model registry with a per-question model selector.
+Gemini Flash is the preferred default, and a question is never silently moved to another model
 ([provider guide](docs/AI_PROVIDERS.md)). Live-provider acceptance is **pending**: no provider
 has passed a live smoke test on this workstation. See [Phase 8 milestones](docs/PHASE_8_MILESTONES.md)
 for settings, the Windows smoke command, limits and the live acceptance steps. Provider keys belong only in

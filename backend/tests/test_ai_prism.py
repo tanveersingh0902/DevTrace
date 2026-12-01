@@ -10,11 +10,11 @@ import pytest
 from pydantic import SecretStr, ValidationError
 
 from app.ai.grounding import ANSWER_SCHEMA
-from app.ai.provider import JSONProvider, ProviderError, gemini_schema
+from app.ai.provider import JSONProvider, ProviderError
 from app.core.config import Settings
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
 
 
 def openai(**kw):
@@ -46,16 +46,17 @@ def call(provider):
 
 
 def test_provider_default_models_and_explicit_override():
-    assert groq().ai_model == "llama-3.3-70b-versatile"
-    assert gemini().ai_model == "gemini-2.5-flash"
+    assert groq().ai_model == "openai/gpt-oss-120b"
+    assert gemini().ai_model == "gemini-3.8-flash"
     assert openai().ai_model == "gpt-4o-mini"
-    assert gemini(ai_model="gemini-2.5-pro", ai_gemini_thinking_budget=-1).ai_model == "gemini-2.5-pro"
-    assert groq(ai_model="openai/gpt-oss-120b").ai_model == "openai/gpt-oss-120b"
+    assert gemini(ai_model="gemini-3.1-pro-preview").ai_model == "gemini-3.1-pro-preview"
+    assert groq(ai_model="openai/gpt-oss-20b").ai_model == "openai/gpt-oss-20b"
 
 
 @pytest.mark.parametrize("kw", [{"ai_model": "../../v1/files"}, {"ai_model": "gemini:x"},
-    {"ai_model": "models/a/b"}, {"ai_gemini_thinking_budget": 1500}, {"ai_gemini_thinking_budget": -2},
-    {"ai_response_format": "text"}])
+    {"ai_model": "models/a/b"}, {"ai_response_format": "text"}, {"AI_PROVIDERS": "gemini,anthropic"},
+    {"AI_MODELS": "gemini"}, {"AI_MODELS": "mistral:large"}, {"ai_default_model": "gemini"},
+    {"ai_default_model": "Gemini:x"}])
 def test_gemini_settings_validation(kw):
     with pytest.raises(ValidationError):
         gemini(**kw)
@@ -75,15 +76,17 @@ def test_groq_contract():
         assert str(request.url) == GROQ_URL
         assert request.headers["Authorization"] == "Bearer gsk-test-key"
         body = json.loads(request.content)
-        assert body["model"] == "llama-3.3-70b-versatile"
+        assert body["model"] == "openai/gpt-oss-120b"
         assert body["response_format"] == {"type": "json_object"}
         assert body["max_completion_tokens"] == 1500
-        assert "tools" not in body and "store" not in body
+        # GPT-OSS is a reasoning model: bounded effort, and reasoning text is never returned.
+        assert body["reasoning_effort"] == "low" and body["include_reasoning"] is False
+        assert "tools" not in body and "store" not in body  # Groq documents store as unsupported
         assert [m["role"] for m in body["messages"]] == ["system", "user"]
         return httpx.Response(200, json=chat_response(x_groq={"id": "req"}))
     result = call(JSONProvider(groq(), transport=httpx.MockTransport(handler)))
     assert (result.provider, result.model, result.input_tokens, result.output_tokens) == (
-        "groq", "llama-3.3-70b-versatile", 12, 8)
+        "groq", "openai/gpt-oss-120b", 12, 8)
 
 
 def test_gemini_contract_keeps_key_out_of_url():
@@ -96,12 +99,13 @@ def test_gemini_contract_keeps_key_out_of_url():
         assert body["contents"] == [{"role": "user", "parts": [{"text": "test"}]}]
         config = body["generationConfig"]
         assert config["maxOutputTokens"] == 1500 and config["responseMimeType"] == "application/json"
-        assert config["thinkingConfig"] == {"thinkingBudget": 0} and "responseSchema" not in config
+        assert config["thinkingConfig"] == {"thinkingLevel": "low"}  # Gemini 3: level, never budget
+        assert "responseJsonSchema" not in config and "responseSchema" not in config
         assert "tools" not in body
         return httpx.Response(200, json=gemini_response())
     result = call(JSONProvider(gemini(), transport=httpx.MockTransport(handler)))
     assert (result.provider, result.model, result.input_tokens, result.output_tokens) == (
-        "gemini", "gemini-2.5-flash", 21, 7)
+        "gemini", "gemini-3.8-flash", 21, 7)
 
 
 def test_gemini_thought_parts_excluded_and_thinking_tokens_billed():
@@ -110,10 +114,10 @@ def test_gemini_thought_parts_excluded_and_thinking_tokens_billed():
     body["usageMetadata"]["thoughtsTokenCount"] = 40
 
     def handler(request):
-        assert request.url.path == "/v1beta/models/gemini-2.5-pro:generateContent"
-        assert "thinkingConfig" not in json.loads(request.content)["generationConfig"]
+        assert request.url.path == "/v1beta/models/gemini-3.1-pro-preview:generateContent"
+        assert json.loads(request.content)["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "low"}
         return httpx.Response(200, json=body)
-    config = gemini(ai_model="models/gemini-2.5-pro", ai_gemini_thinking_budget=-1)
+    config = gemini(ai_model="gemini-3.1-pro-preview")
     result = call(JSONProvider(config, transport=httpx.MockTransport(handler)))
     assert result.content == '{"a":1}' and result.output_tokens == 47
 
@@ -151,7 +155,9 @@ KEY_INVALID = [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "
     (gemini, 400, [google_error(400, "INVALID_ARGUMENT", KEY_INVALID)], "ai_credentials_rejected", 1),
     (gemini, 403, google_error(403, "PERMISSION_DENIED", []), "ai_credentials_rejected", 1),
     (gemini, 400, google_error(400, "FAILED_PRECONDITION", []), "ai_provider_rejected", 1),
-    (gemini, 404, google_error(404, "NOT_FOUND", []), "ai_provider_rejected", 1),
+    (gemini, 404, google_error(404, "NOT_FOUND", []), "ai_model_unavailable", 1),
+    (groq, 404, {"error": {"message": "model not found", "code": "model_not_found"}}, "ai_model_unavailable", 1),
+    (groq, 400, {"error": {"message": "decommissioned", "code": "model_decommissioned"}}, "ai_model_unavailable", 1),
     (gemini, 429, google_error(429, "RESOURCE_EXHAUSTED", [{"@type": QUOTA, "violations": [
         {"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]), "ai_provider_quota_exhausted", 1),
     (gemini, 429, google_error(429, "RESOURCE_EXHAUSTED", [{"@type": QUOTA, "violations": [
@@ -260,12 +266,9 @@ def test_json_schema_mode_sends_answer_schema_per_provider():
         assert seen[host]["response_format"] == {"type": "json_schema", "json_schema": {
             "name": "devtrace_answer", "strict": True, "schema": ANSWER_SCHEMA}}
     assert seen["api.openai.com"]["store"] is False
-    response_schema = seen["generativelanguage.googleapis.com"]["generationConfig"]["responseSchema"]
-    assert response_schema == gemini_schema(ANSWER_SCHEMA)
-    assert response_schema["properties"]["claims"]["items"]["properties"]["kind"] == {
-        "type": "STRING", "format": "enum", "enum": ["fact", "inference"]}
-    assert response_schema["required"] == ["abstained", "claims", "uncertainty"]
-    assert "additionalProperties" not in json.dumps(response_schema)
+    gemini_config = seen["generativelanguage.googleapis.com"]["generationConfig"]
+    # responseSchema is documented as an internal detail; responseJsonSchema takes standard JSON Schema.
+    assert gemini_config["responseJsonSchema"] == ANSWER_SCHEMA and "responseSchema" not in gemini_config
     assert seen["127.0.0.1"]["format"] == ANSWER_SCHEMA
     # Default json_object mode ignores the schema and keeps plain JSON mode.
     asyncio.run(JSONProvider(groq(), transport=transport).complete(instruction="x", context="y",
@@ -322,7 +325,7 @@ class FakeHost:
 
 def activate(env, provider):  # noqa: F811
     s = env.settings
-    s.ai_provider, s.ai_model = provider, {"gemini": "gemini-2.5-flash", "groq": "llama-3.3-70b-versatile"}[provider]
+    s.ai_provider, s.ai_model = provider, {"gemini": "gemini-3.8-flash", "groq": "openai/gpt-oss-120b"}[provider]
     s.gemini_api_key, s.groq_api_key = SecretStr("AIza-never-returned-1"), SecretStr("gsk-never-returned-2")
     host = FakeHost(provider)
     return host, AIWorker(s, env.sessions, JSONProvider(s, transport=httpx.MockTransport(host)))

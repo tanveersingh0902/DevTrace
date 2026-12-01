@@ -113,8 +113,8 @@ per-process limiter remains an additional guard. Live-provider acceptance is pen
 
 An internal `LLMProvider` interface normalizes completion requests/results: text, provider,
 model, usage, and finish reason. OpenAI, Gemini, Groq and Ollama adapters sit behind it
-(Project PRISM). Provider selection is deployment configuration: one active provider, never an
-automatic fallback. See [AI providers](docs/AI_PROVIDERS.md).
+(Project PRISM). The server's model registry (`app.ai.models`) decides which models are offered;
+each question records and uses exactly one model, never an automatic fallback. See [AI providers](docs/AI_PROVIDERS.md).
 
 AI is snapshot-scoped: verify membership and completed run; retrieve selected nodes plus a
 capped graph neighborhood/diagnostics; include only necessary source excerpts with paths

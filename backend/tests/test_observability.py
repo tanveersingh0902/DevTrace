@@ -134,7 +134,9 @@ def test_diagnostics_reports_configured_secrets_without_values(isolated_settings
     assert "JWT_SIGNING_SECRET" not in configuration["detail"] and "METRICS_TOKEN" not in configuration["detail"]
     assert configuration["settings"]["jwt_secret_configured"] is True
     assert configuration["settings"]["database"] == "db.example:5432/devtrace"
-    assert {c["name"]: c["status"] for c in report["checks"]}["ai_provider"] == "pass"
+    ai = next(c for c in report["checks"] if c["name"] == "ai_provider")
+    # gpt-4o-mini has an announced provider shutdown (2027-01-14): surfaced as a warning, which still exits 0.
+    assert ai["status"] == "warn" and "openai:gpt-4o-mini" in ai["detail"] and "shutdown" in ai["detail"]
     assert leaked(json.dumps(report)) == []
     assert diagnostics_main(["--skip-database"]) == 0  # the CLI prints the same report
     assert leaked(capsys.readouterr().out) == []

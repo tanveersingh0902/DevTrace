@@ -104,12 +104,14 @@ def validate_answer(content, context, mode="explain"):
         raise ProviderError("ai_invalid_citations") from None
 
 
-async def generate(provider, context, question, mode):
+async def generate(provider, context, question, mode, model=None):
     if not context.evidence:
         return dict(abstained=True, claims=[], uncertainty=["No sufficient verified source evidence was retrieved."]
                     + context.limitations, context=context.metadata), None
     request = json.dumps(dict(question=redact(question), mode=mode,
                               repository_data=json.loads(context.serialize())), ensure_ascii=True)
     result = await provider.complete(instruction=INSTRUCTION + "\n" + GUIDANCE[mode], context=request,
-                                     schema=ANSWER_SCHEMA)
+                                     schema=ANSWER_SCHEMA, **({"model": model} if model is not None else {}))
+    if model is not None and (result.provider, result.model) != (model.provider, model.id):
+        raise ProviderError("ai_model_mismatch")  # a published answer always names the model that wrote it
     return validate_answer(result.content, context, mode), result

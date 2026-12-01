@@ -55,18 +55,19 @@ deterministic tests alone.
 
 ### PRISM addendum (2026-12-01)
 
-Gemini and Groq providers were added ([AI providers](AI_PROVIDERS.md),
-[Phase 8 PRISM section](PHASE_8_MILESTONES.md#project-prism--multi-provider-extension-2026-12-01)).
+Added Gemini and Groq, a verified model registry and a model selector
+([AI providers](AI_PROVIDERS.md),
+[Phase 8 PRISM section](PHASE_8_MILESTONES.md#project-prism--multi-provider-models-and-registry-2026-12-01)).
 Live results this session:
 
 | Probe | Result |
 | --- | --- |
-| `AI_PROVIDER=openai python -m app.ai.smoke` | Real request → `ai_provider_quota_exhausted` (unchanged account state) |
-| `AI_PROVIDER=gemini …smoke` | `ai_credentials_missing`; no key on this workstation, no request sent |
-| `AI_PROVIDER=groq …smoke` | `ai_credentials_missing`; no key on this workstation, no request sent |
+| `smoke --all` (`AI_PROVIDERS=gemini,groq,openai`) | Only `openai:gpt-4o-mini` was available. Real request → `ai_provider_quota_exhausted` |
+| `smoke --model` for each of the six Gemini/Groq models | `ai_credentials_missing`; no keys on this workstation, no request sent |
 
-The live gate is still **blocked**. Any one working provider (OpenAI credit, a Gemini or Groq key,
-or a local Ollama model) can now close it.
+The live gate is still **blocked**. Any one working model can close it: OpenAI credit, a Gemini
+or Groq key, or a local Ollama model. The current OpenAI model, `gpt-4o-mini`, has an announced
+shutdown on **2027-01-14**. A verified replacement entry is needed before then.
 
 ## 10.3 AURA F4 and frontend
 
@@ -203,7 +204,7 @@ release artifacts.
 | Lighthouse | Rerun complete (§10.3); explorer CLS fixed; explorer performance below target |
 | Backup/restore + snapshot hash verification | Passed (§10.5) |
 | Live AI acceptance | **Blocked** (§10.2) |
-| PRISM regression (2026-12-01) | pytest 442 (441 passed, 1 skipped); Vitest 108/108; Playwright 27/27; Ruff, ESLint, tsc, tokens and build passed |
+| PRISM + model registry regression (2026-12-01) | pytest 465 (464 passed, 1 skipped); Vitest 112/112; Playwright 27/27; Ruff, ESLint, tsc, tokens and build passed |
 
 The initial Vitest run had 90 passes and 11 failures: mobile panels were now modal while
 tests assumed inline access; viewport setup was corrected. Do not count that run as a pass.

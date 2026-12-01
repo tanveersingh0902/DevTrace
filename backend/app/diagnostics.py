@@ -115,14 +115,23 @@ def storage_checks(settings):
 
 
 def ai_check(settings):
+    from app.ai import models
     from app.ai.service import unavailable
     reason = unavailable(settings)
-    if settings.ai_provider == "disabled":
+    if not settings.ai_enabled_providers:
         return check("ai_provider", "pass", "AI is disabled; the explorer works without it")
     if reason:
-        return check("ai_provider", "fail", f"AI provider is not usable: {reason}")
-    return check("ai_provider", "pass", f"{settings.ai_provider} configured with model {settings.ai_model}; "
-                 "run `python -m app.ai.smoke` for a live probe")
+        return check("ai_provider", "fail", f"AI is not usable: {reason}")
+    specs = models.registry(settings)
+    usable = [s.key for s in specs if models.unavailable_reason(settings, s) is None]
+    retiring = [s.key for s in specs if s.key in usable and s.shutdown]
+    default = models.default(settings)
+    message = (f"default model {default.key}; {len(usable)} model(s) available; "
+               "run `python -m app.ai.smoke --all` for live probes")
+    if retiring:
+        return check("ai_provider", "warn", message + "; announced shutdowns: " + ", ".join(retiring),
+                     models=usable)
+    return check("ai_provider", "pass", message, models=usable)
 
 
 def run(skip_database=False):

@@ -2,10 +2,10 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 
-from app.ai.provider import configured, credential
+from app.ai import models
+from app.ai.provider import configured
 from app.ai.retrieval import require_run
 from app.ai.security import redact
-from app.core.config import AI_CREDENTIALS
 from app.core.errors import ApplicationError
 from app.models.ai import AIConversation, AIMessage
 from app.models.analysis import AnalysisFile, StructuralEntry
@@ -74,14 +74,11 @@ def enqueue(projects, settings, project_id, cid, session_id, body):
     selection = body.selection.model_dump(exclude_none=True)
     existing = db.scalar(select(AIMessage).where(AIMessage.conversation_id == cid, AIMessage.request_key == body.request_key))
     if existing:
-        if (existing.question, existing.selection, existing.mode) != (question, selection, body.mode):
+        same_model = body.model is None or (existing.provider, existing.model) == (body.provider, body.model)
+        if (existing.question, existing.selection, existing.mode) != (question, selection, body.mode) or not same_model:
             raise ApplicationError(409, "ai_key_conflict", "Request key already has different content.")
         return view(existing)
-    reason = unavailable(settings)
-    if reason == "ai_disabled":
-        raise ApplicationError(503, "ai_disabled", "AI is not configured. Ask an administrator to configure a provider.")
-    if reason:
-        raise ApplicationError(503, "ai_credentials_missing", "The AI provider credential is unavailable.")
+    spec = choose(settings, body.provider, body.model)
     require_run(projects, project_id, thread.run_id)
     if "path" in selection and db.get(AnalysisFile, (thread.run_id, selection["path"])) is None:
         raise ApplicationError(404, "ai_context_not_found", "Selected file not found in this run.")
@@ -105,8 +102,8 @@ def enqueue(projects, settings, project_id, cid, session_id, body):
         if spent + reserve > cap:
             raise ApplicationError(429, "ai_budget_exceeded", "The rolling 24-hour AI budget is exhausted.")
     row = AIMessage(conversation_id=cid, session_id=session_id, request_key=body.request_key,
-                    question=question, selection=selection, mode=body.mode, provider=settings.ai_provider,
-                    model=settings.ai_model, reserved_tokens=reserve)
+                    question=question, selection=selection, mode=body.mode, provider=spec.provider,
+                    model=spec.id, reserved_tokens=reserve)
     db.add(row)
     db.flush()
     projects.event("ai.message_submitted", project_id)
@@ -132,40 +129,88 @@ def spending(db, settings, project_id, actor_id, now):
 
 
 def unavailable(settings):
-    if settings.ai_provider == "disabled":
+    """Why no model can be used at all, or None. Individual models report their own reasons."""
+    if not settings.ai_enabled_providers:
         return "ai_disabled"
-    if settings.ai_provider in AI_CREDENTIALS and credential(settings) is None:
-        return "ai_credentials_missing"
-    return None
+    try:
+        if models.default(settings) is not None:
+            return None
+        specs = models.registry(settings)
+    except models.RegistryError:
+        return "ai_registry_invalid"
+    if settings.ai_default_model:
+        return "ai_default_model_unavailable"
+    reasons = {models.unavailable_reason(settings, spec) for spec in specs
+               if spec.provider in settings.ai_enabled_providers}
+    return "ai_credentials_missing" if reasons <= {"credentials_missing"} else "ai_no_models"
 
 
-PROVIDERS = (("openai", "OpenAI", "hosted"), ("gemini", "Google Gemini", "hosted"),
-             ("groq", "Groq", "hosted"), ("ollama", "Ollama", "local"))
+def choose(settings, provider, model):
+    """The exact model for a new question: the one the user picked, or the configured default.
+    An unavailable choice is refused; nothing is ever substituted."""
+    try:
+        if model is None:
+            spec = models.default(settings)
+            if spec is None:
+                reason = unavailable(settings)
+                if reason == "ai_disabled":
+                    raise ApplicationError(503, "ai_disabled",
+                                           "AI is not configured. Ask an administrator to configure a provider.")
+                if reason == "ai_credentials_missing":
+                    raise ApplicationError(503, "ai_credentials_missing", "The AI provider credential is unavailable.")
+                raise ApplicationError(503, "ai_model_unavailable", "No AI model is available. Ask an administrator.")
+            return spec
+        spec = models.find(settings, provider, model)
+        if spec is None:
+            raise ApplicationError(422, "ai_model_unknown", "That model is not in this server's model registry.")
+        reason = models.unavailable_reason(settings, spec)
+    except models.RegistryError:
+        raise ApplicationError(503, "ai_registry_invalid", "The AI model registry is misconfigured.") from None
+    if reason == "credentials_missing":
+        raise ApplicationError(503, "ai_credentials_missing", "The AI provider credential is unavailable.")
+    if reason:
+        raise ApplicationError(503, "ai_model_unavailable", "The selected model is not available. Choose another model.")
+    return spec
+
+
 # Last observed provider outcome -> coarse connection state. Other codes (cancellation,
 # revoked access, retrieval failures) say nothing about the provider and are ignored.
 CONNECTION = {"ai_invalid_citations": "connected", "ai_invalid_output": "connected",
               "ai_output_limit": "connected", "ai_provider_rate_limited": "rate_limited",
               "ai_provider_quota_exhausted": "quota_exhausted",
               "ai_credentials_rejected": "credentials_rejected", "ai_provider_rejected": "request_rejected",
+              "ai_model_unavailable": "model_unavailable",
               "ai_provider_unavailable": "unreachable", "ai_transport_error": "unreachable",
               "ai_timeout": "unreachable"}
 
 
-def connection(db, settings, project_id, reason):
-    """Project-scoped: derived from this project's own requests, never other tenants' activity."""
-    if reason:
-        return dict(state="not_configured", code=reason, checked_at=None)
-    row = db.execute(
-        select(AIMessage.status, AIMessage.error_code, AIMessage.finished_at).join(AIConversation)
-        .where(AIConversation.project_id == project_id, AIMessage.provider == settings.ai_provider,
-               AIMessage.model == settings.ai_model, AIMessage.finished_at.is_not(None),
+def connections(db, project_id):
+    """Latest provider outcome per (provider, model), from this project's own requests only."""
+    rows = db.execute(
+        select(AIMessage.provider, AIMessage.model, AIMessage.status, AIMessage.error_code, AIMessage.finished_at)
+        .join(AIConversation)
+        .where(AIConversation.project_id == project_id, AIMessage.finished_at.is_not(None),
                ((AIMessage.status == "completed") & AIMessage.input_tokens.is_not(None))
                | AIMessage.error_code.in_(CONNECTION))
-        .order_by(AIMessage.finished_at.desc(), AIMessage.id.desc()).limit(1)).first()
-    if row is None:
-        return dict(state="unverified", code=None, checked_at=None)
-    return dict(state="connected" if row.status == "completed" else CONNECTION[row.error_code],
-                code=row.error_code, checked_at=row.finished_at.isoformat())
+        .distinct(AIMessage.provider, AIMessage.model)
+        .order_by(AIMessage.provider, AIMessage.model, AIMessage.finished_at.desc(), AIMessage.id.desc())).all()
+    return {(r.provider, r.model): dict(state="connected" if r.status == "completed" else CONNECTION[r.error_code],
+                                        code=r.error_code, checked_at=r.finished_at.isoformat()) for r in rows}
+
+
+def model_views(settings, observed):
+    try:
+        specs = models.registry(settings)
+    except models.RegistryError:
+        return []
+    views = []
+    for spec in specs:
+        item = models.public(spec, settings)
+        item["connection"] = (observed.get((spec.provider, spec.id))
+                              or dict(state="unverified" if item["available"] else "not_configured",
+                                      code=None, checked_at=None))
+        views.append(item)
+    return views
 
 
 def status(projects, settings, project_id):
@@ -180,11 +225,22 @@ def status(projects, settings, project_id):
         .where(AIConversation.creator_id == projects.actor_id, AIConversation.project_id == project_id,
                AIMessage.created_at >= now - timedelta(days=1))).one()
     reason, reserve = unavailable(settings), reservation(settings)
-    providers = [dict(id=key, label=label, kind=kind, configured=configured(settings, key),
-                      active=settings.ai_provider == key) for key, label, kind in PROVIDERS]
-    return dict(enabled=reason is None, reason=reason, provider=settings.ai_provider,
-                model=settings.ai_model if reason is None else None, request_reservation=reserve,
-                providers=providers, connection=connection(projects.db, settings, project_id, reason),
+    try:
+        default = models.default(settings) if reason is None else None
+    except models.RegistryError:
+        default = None
+    catalogue = model_views(settings, connections(projects.db, project_id))
+    enabled = settings.ai_enabled_providers
+    providers = [dict(id=key, label=models.PROVIDER_LABELS[key], kind=models.PROVIDER_KINDS[key],
+                      enabled=key in enabled, configured=configured(settings, key),
+                      active=default is not None and default.provider == key)
+                 for key in ("openai", "gemini", "groq", "ollama")]
+    connection = (next(m["connection"] for m in catalogue if m["key"] == default.key) if default
+                  else dict(state="not_configured", code=reason, checked_at=None))
+    return dict(enabled=reason is None, reason=reason,
+                provider=default.provider if default else ("disabled" if not enabled else enabled[0]),
+                model=default.id if default else None, default_model=default.key if default else None,
+                request_reservation=reserve, providers=providers, models=catalogue, connection=connection,
                 response_format=settings.ai_response_format,
                 user=dict(reserved=int(user_spent), limit=user_cap),
                 project=dict(reserved=int(project_spent), limit=project_cap),

@@ -1,112 +1,205 @@
-# AI providers (Project PRISM)
+# AI providers and model registry
 
-DevTrace's grounded assistant can use one of four providers. Every provider sits behind the
-same transport (`backend/app/ai/provider.py`), so retrieval, grounding, citation validation,
-SSE, cancellation, budgets and usage tracking behave the same way for all of them.
+DevTrace's grounded assistant can use models from four providers: OpenAI, Google Gemini, Groq
+and Ollama. A **model registry** (`backend/app/ai/models.py`) lists each model's context
+window, output limit, capabilities and lifecycle status. Users choose a model in the assistant.
+The server decides which models are offered.
 
-| `AI_PROVIDER` | Where requests go | Credential | Default `AI_MODEL` |
-| --- | --- | --- | --- |
-| `disabled` (default) | Nowhere. The explorer still works | — | — |
-| `openai` | `api.openai.com` Chat Completions (`store: false`) | `OPENAI_API_KEY` | `gpt-4o-mini` |
-| `gemini` | `generativelanguage.googleapis.com` `v1beta/models/{model}:generateContent` | `GEMINI_API_KEY` | `gemini-2.5-flash` |
-| `groq` | `api.groq.com/openai/v1/chat/completions` (OpenAI-compatible) | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
-| `ollama` | `127.0.0.1:<AI_OLLAMA_PORT>` only | none | set `AI_MODEL` to an installed model |
+Retrieval, grounding, citation validation, SSE, cancellation, token budgets, authorization and
+repository isolation work the same way for every model.
 
-The defaults apply only when `AI_MODEL` is unset. Model catalogues change, so check
-the provider's current model list before you choose a model for production.
+## Verified catalogue
 
-No provider SDK is installed. The adapters call each documented HTTP API through the
-`httpx` client DevTrace already uses. This keeps one timeout, redirect, proxy and
-response-size policy for every provider.
+Each entry below was checked against the provider's official model documentation on
+**2026-12-01**. Model catalogues change often. Re-check these pages before relying on an entry,
+and use the registry file (below) to update entries without a code change.
+
+| Provider | Model ID | Family | Status | Context | Max output | Structured output | Reasoning | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Gemini | `gemini-3.8-flash` | Flash | Stable | 1,048,576 | 65,536 | JSON schema | `thinkingLevel` = `low` | **Preferred default.** `minimal` is not supported on this model |
+| Gemini | `gemini-3.5-flash-lite` | Flash-Lite | Stable | 1,048,576 | 65,536 | JSON schema | `thinkingLevel` = `minimal` | |
+| Gemini | `gemini-3.1-pro-preview` | Pro | **Preview** | 1,048,576 | 65,536 | JSON schema | `thinkingLevel` = `low` | No stable Pro model is listed |
+| Groq | `openai/gpt-oss-120b` | GPT-OSS | Production | 131,072 | 65,536 | JSON schema (strict) | `reasoning_effort` = `low` | Groq default |
+| Groq | `openai/gpt-oss-20b` | GPT-OSS | Production | 131,072 | 65,536 | JSON schema (strict) | `reasoning_effort` = `low` | |
+| Groq | `llama-3.3-70b-versatile` | Llama | **Deprecated** | 131,072 | 32,768 | JSON object only | — | Free/developer-tier shutdown 2026-08-16. **Off by default** |
+| OpenAI | `gpt-4o-mini` | GPT-4o | **Deprecated** | 128,000 | 16,384 | Structured outputs | — | Shutdown announced for **2027-01-14** |
+| Ollama | from `AI_OLLAMA_MODELS` | Local | — | 32,768 (`num_ctx`) | 4,096 | JSON schema (`format`) | — | Loopback only |
+
+Sources: [Gemini models](https://aistudio.google.com/docs/models) (the `ai.google.dev` docs now
+redirect there), [Gemini thinking](https://aistudio.google.com/docs/thinking),
+[Groq models](https://console.groq.com/docs/models),
+[Groq deprecations](https://console.groq.com/docs/deprecations),
+[Groq structured outputs](https://console.groq.com/docs/structured-outputs),
+[OpenAI GPT-4o mini](https://developers.openai.com/api/docs/models/gpt-4o-mini),
+[OpenAI deprecations](https://developers.openai.com/api/docs/deprecations).
+
+Documentation notes found during verification:
+
+- **Gemini 2.5 is not offered.** Google states that requests to `gemini-2.5-flash` and
+  `gemini-2.5-pro` "automatically route" to other models from 2026-12-01. That is a
+  provider-side model substitution, which DevTrace avoids.
+- **Groq Llama 3.3 status conflicts.** Groq's deprecations page lists a shutdown on
+  2026-08-16 for free and developer tiers, with enterprise committed-spend contracts not
+  affected. The models page still lists it as Production. It is off by default. Enterprise
+  operators can enable it by name with `AI_MODELS`.
+- **OpenAI replacement not added.** OpenAI names a replacement for `gpt-4o-mini`. It is not in
+  the built-in registry because it was not verified for this release. Add it with the registry
+  file once you have checked it.
+- **Gemini API status.** Google calls `generateContent` a "legacy API" that is "still supported";
+  the newer Interactions API is recommended. DevTrace uses
+  `v1beta/models/{model}:generateContent`, which is still documented.
 
 ## Data handling
 
-- **One provider at a time.** Repository excerpts and questions go only to the active
-  provider. If it fails, DevTrace reports the failure and does not try another provider.
-  If an operator changes the provider or model, questions that are already queued fail with
-  `ai_configuration_changed` and are not sent anywhere.
-- **Server-side credentials.** Keys are read from the server environment as `SecretStr`.
-  They are never returned by the API, logged, or exposed through `VITE_*` variables.
-  Only the active provider's key is sent, and only to that provider's host.
-  The Gemini key is sent in the `x-goog-api-key` header, never in the URL.
-- **What is sent.** A fixed instruction, the redacted question and the bounded, redacted
-  evidence set (paths, line ranges, excerpts and graph/flow witnesses). Files with sensitive
-  names are skipped. No tools are defined, and tool or function-call output is rejected.
-- **What the UI shows.** `GET /projects/{id}/ai/status` returns the active provider and model,
-  which providers are configured (true or false only), and a connection state. The assistant
-  tells users which hosted provider receives their excerpts, or that a local Ollama model
-  keeps code on the server.
-- **Provider retention.** Each provider's data retention and training policy applies to the
-  data it receives. Review the policy for your account tier, for example Gemini's paid and
-  free tiers, before you enable a hosted provider for private code.
+- **No silent switching.**
+  - Every question records the exact provider and model that will answer it.
+  - The worker sends it to that model only. If the model is no longer available, the question
+    fails (`ai_configuration_changed`) and nothing is sent anywhere.
+  - A provider failure is reported. It is never retried on another model or provider.
+  - Each answer is checked to come from the model that was asked; otherwise it is not published
+    (`ai_model_mismatch`).
+- **Explicit choice in the UI.**
+  - The selector starts on the conversation's last model, or on the server default for a new
+    conversation. It changes only when the user changes it.
+  - If the conversation's model becomes unavailable, it stays selected and marked unavailable,
+    and sending is blocked until the user picks another model.
+  - Switching to a different provider shows which provider will receive the next question.
+- **Server-side credentials.**
+  - Keys are `SecretStr` environment values. They are never returned by the API, written to the
+    registry file (unknown fields are rejected), or logged.
+  - Only the chosen provider's key is sent, and only to its host. The Gemini key goes in the
+    `x-goog-api-key` header, never in the URL.
+- **What is sent.** A fixed instruction, the redacted question and the bounded, redacted evidence
+  set. No tools are defined. GPT-OSS reasoning text is not requested (`include_reasoning: false`),
+  and Gemini thought parts are discarded.
+- **Provider retention.** Each provider's data policy for your account tier applies to the data
+  it receives. Review it before you enable a hosted provider for private code.
 
 ## Configuration
 
 ```dotenv
-AI_PROVIDER=gemini              # or groq / openai / ollama
-GEMINI_API_KEY=...              # set in the server environment or a secret manager
-# AI_MODEL=gemini-2.5-flash     # optional override
-AI_RESPONSE_FORMAT=json_object  # json_schema also sends the answer schema
-AI_GEMINI_THINKING_BUDGET=0     # Gemini only; see below
-AI_TIMEOUT_SECONDS=45
-AI_MAX_RETRIES=1
-AI_MAX_INPUT_BYTES=24000
-AI_MAX_OUTPUT_TOKENS=1500
+# Enable providers (comma separated). Each hosted provider needs its key.
+AI_PROVIDERS=gemini,groq
+GEMINI_API_KEY=...            # server environment / secret manager only
+GROQ_API_KEY=...
+# Optional: the default for new conversations. Unset = Gemini Flash when Gemini is usable,
+# otherwise the first usable model.
+# AI_DEFAULT_MODEL=groq:openai/gpt-oss-120b
+# Optional allow-list. Unset = every registry model whose provider is enabled.
+# Listing a retired or disabled model here opts it back in.
+# AI_MODELS=gemini:gemini-3.8-flash,gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b
+# Local models offered through loopback Ollama.
+# AI_OLLAMA_MODELS=qwen2.5-coder:7b
+# Add or override registry entries without a code change.
+# AI_MODEL_REGISTRY_FILE=/etc/devtrace/models.json
+AI_RESPONSE_FORMAT=json_object  # json_schema also sends the answer schema to capable models
 ```
 
-With `APP_ENV=production`, startup fails if the active hosted provider has no key.
-A Gemini `AI_MODEL` must be a plain model name, such as `gemini-2.5-flash` or
-`models/gemini-2.5-flash`, because the name becomes part of the request path.
+**Legacy settings still work.** `AI_PROVIDER=<provider>` enables that provider. If `AI_MODEL`
+is also set explicitly, it pins the default. A pinned model that is unusable is reported as
+unavailable. It is never replaced.
 
-**Structured responses.** By default every provider runs in JSON-object mode, and the server
-validates the answer against its schema and the retrieved evidence. With
-`AI_RESPONSE_FORMAT=json_schema`, DevTrace also sends the answer schema to the provider:
-OpenAI and Groq receive `response_format.json_schema` (strict), Gemini receives
-`responseSchema`, and Ollama receives `format`. Server-side validation still decides what is
-published. On Groq, use a model that supports structured outputs, such as
-`openai/gpt-oss-120b`. Not every Groq model supports JSON schema.
+**Defaults.** The default is chosen in this order:
 
-**Token budgets.** Each request reserves
-`(AI_MAX_INPUT_BYTES + AI_MAX_OUTPUT_TOKENS) × (AI_MAX_RETRIES + 1)` against the rolling
-per-user and per-project budgets (`AI_USER_DAILY_TOKENS`, `AI_PROJECT_DAILY_TOKENS`).
-Reported usage comes from the provider's own counts. For Gemini, reported output includes
-thinking tokens (`thoughtsTokenCount`). Thinking tokens count against `maxOutputTokens`, so
-`AI_GEMINI_THINKING_BUDGET` must be below `AI_MAX_OUTPUT_TOKENS`. `0` disables thinking on
-Flash models. Models that cannot disable thinking, such as 2.5 Pro, need `-1`, which
-omits the setting. Raise `AI_MAX_OUTPUT_TOKENS` with it.
+1. `AI_DEFAULT_MODEL`
+2. A legacy pinned `AI_MODEL`
+3. `gemini:gemini-3.8-flash`, if Gemini is enabled with a key
+4. The first usable model, in `AI_PROVIDERS` order
+
+If step 1 or 2 is configured but unusable, AI reports `ai_default_model_unavailable` rather
+than choosing something else.
+
+**Availability.** A model is unavailable, with its reason shown in the selector, when:
+
+| Reason | Meaning |
+| --- | --- |
+| `provider_not_enabled` | Its provider is not enabled |
+| `credentials_missing` | Its provider's key is missing or blank |
+| `not_allowed` | `AI_MODELS` excludes it |
+| `disabled` | The registry file disables it |
+| `retired` | Its shutdown date has passed |
+| `context_too_small` | `AI_MAX_INPUT_BYTES` + output limit exceeds its context window |
+
+With `APP_ENV=production`, startup fails if an enabled hosted provider has no key.
+
+### Registry file
+
+`AI_MODEL_REGISTRY_FILE` points to JSON that is validated strictly. Unknown fields, unsafe model
+IDs and non-`https` sources are rejected, and an invalid file disables AI (`ai_registry_invalid`)
+rather than being partly applied. It is re-read when it changes. API and worker must point at
+the same file.
+
+```json
+{"models": [
+  {"provider": "gemini", "id": "gemini-3.1-pro-preview", "enabled": false},
+  {"provider": "gemini", "id": "gemini-3.8-flash", "reasoning_value": "medium"},
+  {"provider": "groq", "id": "qwen/qwen3.6-27b", "label": "Qwen 3.6 27B", "status": "stable",
+   "context_window": 131072, "max_output_tokens": 8192, "structured_output": "json_object",
+   "source": "https://console.groq.com/docs/models", "verified": "2026-12-01"}
+]}
+```
+
+An override needs only `provider` and `id`. A new model also needs `label`, `status`,
+`context_window`, `max_output_tokens` and `structured_output`. Optional fields are `family`,
+`reasoning` (`none`, `thinking_level`, `thinking_budget` or `reasoning_effort`),
+`reasoning_value`, `shutdown`, `note`, `source`, `verified` and `enabled`.
+
+### Token budgets and limits
+
+- **Reservation.** Each request reserves
+  `(AI_MAX_INPUT_BYTES + AI_MAX_OUTPUT_TOKENS) × (AI_MAX_RETRIES + 1)` against the rolling
+  per-user and per-project budgets, whichever model is chosen. A model's output limit is
+  `min(AI_MAX_OUTPUT_TOKENS, model max_output_tokens)`, so it never exceeds the reservation.
+- **Reasoning tokens.** Gemini thinking tokens and GPT-OSS reasoning tokens count against the
+  output limit and are reported as output usage. The registry uses low thinking and reasoning
+  settings so the answer keeps most of the budget. If a model often stops on output length,
+  raise `AI_MAX_OUTPUT_TOKENS`, which also raises the reservation.
+
+### Structured responses
+
+By default every model runs in JSON-object mode. With `AI_RESPONSE_FORMAT=json_schema`, models
+whose entry says `json_schema` also receive the answer schema:
+
+- OpenAI and Groq: `response_format.json_schema`, strict
+- Gemini: `responseJsonSchema`
+- Ollama: `format`
+
+Models that support only JSON-object mode, such as Llama 3.3, keep it. Server-side validation of
+the answer and its citations always decides what is published.
 
 ## Failure handling
 
-Users see a fixed, safe code. Provider bodies, headers and keys are never shown to users.
+| Situation | Code shown |
+| --- | --- |
+| Bad or revoked key (Gemini: HTTP 400 `API_KEY_INVALID`) | `ai_credentials_rejected` |
+| Missing key | `ai_credentials_missing` (refused before sending) |
+| Model unknown to the server | `ai_model_unknown` (HTTP 422) |
+| Model not available (see reasons) or provider 404 / decommissioned | `ai_model_unavailable` |
+| Model disabled after the question was queued | `ai_configuration_changed` |
+| Rate limit (retried within `AI_MAX_RETRIES`; never when `Retry-After` > 5 s) | `ai_provider_rate_limited` |
+| Daily or account quota (OpenAI `insufficient_quota`; Gemini `…PerDay…`; Groq "per day") | `ai_provider_quota_exhausted` |
+| Outage (5xx; Groq 498) | `ai_provider_unavailable` |
+| Network failure / timeout | `ai_transport_error` / `ai_timeout` |
+| Malformed, truncated or blocked output; tool calls; Groq `json_validate_failed` | `ai_invalid_output` |
+| Fabricated citations | `ai_invalid_citations` |
 
-| Situation | Detected by | Code shown | Retried? |
-| --- | --- | --- | --- |
-| Bad or revoked key | 401/403. Gemini: HTTP 400 with `API_KEY_INVALID` | `ai_credentials_rejected` | No |
-| Missing key | Before any request | `ai_credentials_missing` (HTTP 503 at submit) | No request sent |
-| Rate limit | 429 | `ai_provider_rate_limited` | Within `AI_MAX_RETRIES`; never when `Retry-After` > 5 s |
-| Quota exhausted | OpenAI `insufficient_quota`. Gemini 429 with a `…PerDay…` quota ID. Groq 429 "per day" (TPD/RPD) | `ai_provider_quota_exhausted` | No |
-| Outage | 500/502/503/504; Groq 498 | `ai_provider_unavailable` | Within bounds |
-| Network failure | Connection or read error | `ai_transport_error` | No (it may already be billed) |
-| Timeout | `AI_TIMEOUT_SECONDS` | `ai_timeout` | No |
-| Malformed or blocked output | Non-JSON output, a `MAX_TOKENS`/`SAFETY` finish, a blocked prompt, a tool call, Groq `json_validate_failed` | `ai_invalid_output` | No |
-| Fabricated citations | Server-side grounding | `ai_invalid_citations` | No |
-
-The assistant header shows a **connection state** for the active provider and model.
-It is based on the most recent provider outcome in the current project:
-`Connected`, `Not yet verified`, `Rate limited`, `Quota exhausted`, `Credential rejected`,
-`Request rejected`, `Unreachable` or `Not configured`. DevTrace does not run a background probe,
-because a probe would spend tokens.
+The selector shows each model's **connection state**. It comes from that model's most recent
+outcome in the current project: `Connected`, `Not yet verified`, `Rate limited`, `Quota
+exhausted`, `Credential rejected`, `Request rejected`, `Model unavailable` or `Unreachable`.
+DevTrace never sends a background probe, because a probe would spend tokens.
 
 ## Live smoke test
 
-The smoke test sends one tiny request with no repository data, to the configured provider only:
+Each probe sends one tiny request with no repository data to exactly the named model:
 
 ```powershell
-$env:AI_PROVIDER = 'groq'; $env:GROQ_API_KEY = '<key>'      # or gemini + GEMINI_API_KEY
-& '.\backend\.venv\Scripts\python.exe' -m app.ai.smoke       # prints {"status": "passed", ...}
+& '.\backend\.venv\Scripts\python.exe' -m app.ai.smoke                                  # default model
+& '.\backend\.venv\Scripts\python.exe' -m app.ai.smoke --model groq:openai/gpt-oss-20b  # one model
+& '.\backend\.venv\Scripts\python.exe' -m app.ai.smoke --all                            # every available model
 ```
 
-On failure it prints the provider, the model and a safe code, for example
-`{"status":"failed","provider":"gemini","model":"gemini-2.5-flash","code":"ai_credentials_rejected"}`.
-To check structured output, run it again with `AI_RESPONSE_FORMAT=json_schema`.
-Then run the [Phase 8 live checklist](PHASE_8_MILESTONES.md#live-provider-gate-pending).
+Each probe prints `{"status": "passed", ...}` or a safe failure code, and never tries another
+model. Run it again with `AI_RESPONSE_FORMAT=json_schema` to check structured output. Then run
+the [Phase 8 live checklist](PHASE_8_MILESTONES.md#live-provider-gate-pending).
+`python -m app.diagnostics` reports the default model, the available models and any announced
+shutdowns.

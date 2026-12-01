@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -40,6 +40,15 @@ class Question(BaseModel):
     selection: Selection = Field(default_factory=Selection)
     mode: Literal["explain", "architecture", "flow", "impact"] = "explain"
     request_key: UUID
+    # Both or neither. Neither: the server default model, recorded on the message and shown to the user.
+    provider: Literal["openai", "gemini", "groq", "ollama"] | None = None
+    model: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$")
+
+    @model_validator(mode="after")
+    def provider_with_model(self):
+        if (self.provider is None) != (self.model is None):
+            raise ValueError("provider and model must be given together")
+        return self
 
 
 @router.get("/ai/status")

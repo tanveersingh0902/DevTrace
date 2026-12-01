@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { consumeSSE, type Message, type Status } from "./api";
+import { consumeSSE, type Message, type ModelInfo, type Status } from "./api";
 import { Markdown } from "./Markdown";
 
 // Deterministic test double for the HTTP layer only. Production code never renders canned answers.
@@ -121,7 +121,6 @@ describe("AI workspace", () => {
     expect(within(panel).getByText("gemini-2.5-flash")).toBeInTheDocument();
     expect(within(panel).getByRole("status")).toHaveTextContent("Connected");
     expect(within(panel).getByText(/sent only to Google Gemini/)).toBeInTheDocument();
-    expect(within(panel).getByText(/Available: OpenAI · Google Gemini · Ollama/)).toBeInTheDocument();
     expect(panel.textContent).not.toMatch(/Groq/);
   });
 
@@ -143,6 +142,93 @@ describe("AI workspace", () => {
       connection: { state: "unverified", code: null, checked_at: null } }));
     mount();
     expect(await screen.findByText(/no code leaves it/)).toBeInTheDocument();
+  });
+
+  describe("model registry selector", () => {
+    const model = (fields: Partial<ModelInfo> & Pick<ModelInfo, "key">): ModelInfo => {
+      const [provider, ...rest] = fields.key.split(":");
+      const labels: Record<string, string> = { gemini: "Google Gemini", groq: "Groq", openai: "OpenAI" };
+      return { provider, id: rest.join(":"), provider_label: labels[provider], kind: "hosted", label: rest.join(":"), family: "x",
+        status: "stable", context_window: 131072, max_output_tokens: 65536, output_limit: 1500, structured_output: "json_schema",
+        reasoning: "none", reasoning_value: null, shutdown: null, retired: false, note: "", source: "https://example.test", verified: "2026-12-01",
+        available: true, unavailable_reason: null, connection: { state: "unverified", code: null, checked_at: null }, ...fields };
+    };
+    const catalogue = [
+      model({ key: "gemini:gemini-3.8-flash", label: "Gemini 3.8 Flash", context_window: 1048576, reasoning: "thinking_level", reasoning_value: "low",
+        connection: { state: "connected", code: null, checked_at: "2026-12-01T09:00:00Z" } }),
+      model({ key: "gemini:gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (preview)", status: "preview", context_window: 1048576 }),
+      model({ key: "groq:openai/gpt-oss-20b", label: "GPT-OSS 20B", reasoning: "reasoning_effort", reasoning_value: "low" }),
+      model({ key: "groq:llama-3.3-70b-versatile", label: "Llama 3.3 70B", status: "deprecated", structured_output: "json_object",
+        shutdown: "2026-08-16", retired: true, available: false, unavailable_reason: "retired" }),
+      model({ key: "openai:gpt-4o-mini", label: "GPT-4o mini", status: "deprecated", shutdown: "2027-01-14", context_window: 128000, max_output_tokens: 16384 }),
+    ];
+    const withModels = (fields: Partial<Status> = {}) => status({ provider: "gemini", model: "gemini-3.8-flash",
+      default_model: "gemini:gemini-3.8-flash", models: catalogue, ...fields });
+
+    it("offers every registry model, grouped by provider, with the default preselected", async () => {
+      mocks.status.mockResolvedValue(withModels());
+      mount();
+      const select = await screen.findByLabelText("Model");
+      expect(select).toHaveValue("gemini:gemini-3.8-flash");
+      expect(select).toHaveAttribute("aria-describedby", "ai-model-details");
+      expect([...select.querySelectorAll("optgroup")].map(g => g.getAttribute("label"))).toEqual(["Google Gemini", "Groq", "OpenAI"]);
+      const llama = screen.getByRole("option", { name: /Llama 3.3 70B/ });
+      expect(llama).toBeDisabled();
+      expect(llama.textContent).toMatch(/retired by the provider/);
+      expect(screen.getByRole("option", { name: /Gemini 3.8 Flash/ }).textContent).toMatch(/1M context · default/);
+      expect(screen.getByRole("option", { name: /Gemini 3.1 Pro/ }).textContent).toMatch(/preview/);
+      expect(screen.getByRole("option", { name: /GPT-4o mini/ }).textContent).toMatch(/retiring 2027-01-14/);
+      const capabilities = screen.getByRole("list", { name: "Model capabilities" });
+      expect(capabilities).toHaveTextContent("Stable");
+      expect(capabilities).toHaveTextContent("Structured output");
+      expect(capabilities).toHaveTextContent("Thinking (low)");
+      expect(capabilities).toHaveTextContent("Connected");
+      const n = (x: number) => x.toLocaleString();  // locale-aware, as users see it
+      expect(screen.getByText(`${n(1048576)}-token context · answers up to ${n(1500)} tokens`, { exact: false })).toBeInTheDocument();
+      expect(screen.getByText(/sent only to Google Gemini/)).toBeInTheDocument();
+    });
+
+    it("sends exactly the chosen model and explains the change of provider", async () => {
+      mocks.status.mockResolvedValue(withModels());
+      mocks.create.mockResolvedValue({ id: cid, title: "q", run_id: run, created_at: "x" });
+      mocks.ask.mockResolvedValue(message({ status: "queued", answer: null }));
+      mocks.history.mockResolvedValue({ id: cid, title: "q", run_id: run, created_at: "x", messages: [] });
+      mount();
+      fireEvent.change(await screen.findByLabelText("Model"), { target: { value: "groq:openai/gpt-oss-20b" } });
+      expect(screen.getByRole("list", { name: "Model capabilities" })).toHaveTextContent("Reasoning (low)");
+      expect(screen.getByText(/sent only to Groq/)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "Explain" } });
+      fireEvent.click(screen.getByRole("button", { name: /Ask assistant/ }));
+      await waitFor(() => expect(mocks.ask).toHaveBeenCalled());
+      expect(mocks.ask.mock.calls[0][6]).toEqual({ provider: "groq", model: "openai/gpt-oss-20b" });
+    });
+
+    it("keeps a conversation on its last model instead of the default, and warns before switching", async () => {
+      mocks.status.mockResolvedValue(withModels());
+      mocks.history.mockResolvedValue({ id: cid, title: "q", run_id: run, created_at: "x",
+        messages: [message({ provider: "groq", model: "openai/gpt-oss-20b" })] });
+      mount(`/?view=ai&conversation=${cid}`);
+      await screen.findByText("Inference");
+      await waitFor(() => expect(screen.getByLabelText("Model")).toHaveValue("groq:openai/gpt-oss-20b"));
+      fireEvent.change(screen.getByLabelText("Model"), { target: { value: "gemini:gemini-3.8-flash" } });
+      expect(screen.getByText(/last used Groq. Your next question will go to Google Gemini/)).toBeInTheDocument();
+    });
+
+    it("never replaces an unavailable conversation model; the user must choose", async () => {
+      mocks.status.mockResolvedValue(withModels());
+      mocks.history.mockResolvedValue({ id: cid, title: "q", run_id: run, created_at: "x",
+        messages: [message({ provider: "groq", model: "llama-3.3-70b-versatile" })] });
+      mount(`/?view=ai&conversation=${cid}`);
+      await screen.findByText("Inference");
+      await waitFor(() => expect(screen.getByLabelText("Model")).toHaveValue("groq:llama-3.3-70b-versatile"));
+      expect(screen.getByLabelText("Model")).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByRole("list", { name: "Model capabilities" })).toHaveTextContent("Unavailable: retired by the provider");
+      expect(screen.getByText(/announced a shutdown on 2026-08-16/)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "Explain" } });
+      expect(screen.getByRole("button", { name: /Ask assistant/ })).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Model"), { target: { value: "groq:openai/gpt-oss-20b" } });
+      expect(screen.getByRole("button", { name: /Ask assistant/ })).toBeEnabled();
+    });
   });
 
   it("surfaces provider rate limiting as a calm, specific failure", async () => {

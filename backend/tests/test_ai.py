@@ -21,12 +21,12 @@ from sqlalchemy.exc import DBAPIError
 
 class TestProvider:
     __test__ = False
-    async def complete(self, *, instruction, context, schema=None):
+    async def complete(self, *, instruction, context, schema=None, model=None):
         data = json.loads(context)
         refs = data["repository_data"]["evidence"]
         return Completion(json.dumps(dict(abstained=False, claims=[dict(kind="inference",
             text="The supplied source declares this structure.", citations=[refs[0]["id"]])],
-            uncertainty=["Static evidence cannot prove runtime behavior."])), "test", "fixture", 100, 30, "stop")
+            uncertainty=["Static evidence cannot prove runtime behavior."])), *((model.provider, model.id) if model else ("test", "fixture")), 100, 30, "stop")
 
 
 @pytest.mark.parametrize("value", ['password="hunter2"', "sk-abcdefghijklmnop", "ghp_abcdefghijklmnopqrst",

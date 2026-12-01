@@ -20,8 +20,8 @@ worker process(es) ─▶ PostgreSQL ◀── API          (both share DATABASE
 ```
 
 The API and workers never need inbound internet access. Workers make outbound HTTPS requests only to
-`api.github.com`/`codeload.github.com` (GitHub imports) and, if configured, the one active AI provider
-(`api.openai.com`, `generativelanguage.googleapis.com` or `api.groq.com`). Ollama is
+`api.github.com`/`codeload.github.com` (GitHub imports) and, if configured, the enabled AI providers
+(`api.openai.com`, `generativelanguage.googleapis.com`, `api.groq.com`). Ollama is
 loopback-only. Imported repository code is parsed, never executed, by any process.
 
 ## 1. Prerequisites
@@ -49,7 +49,7 @@ cd frontend && npm ci && npm run build               # output: frontend/dist
 Configuration comes from environment variables (or a `.env` file readable only by the service account).
 Set `APP_ENV=production`: the API, workers and diagnostics then **refuse to start** if
 `JWT_SIGNING_SECRET` is missing, any `CORS_ORIGINS` entry is not `https://`, `DATABASE_URL` uses the
-development credentials, `LOG_LEVEL=DEBUG`, or the active hosted AI provider has no key (`OPENAI_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY`).
+development credentials, `LOG_LEVEL=DEBUG`, or an enabled hosted AI provider has no key (`OPENAI_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY`).
 
 | Variable | Production value |
 | --- | --- |
@@ -60,7 +60,7 @@ development credentials, `LOG_LEVEL=DEBUG`, or the active hosted AI provider has
 | `SNAPSHOT_STORAGE_ROOT` | absolute, private directory on persistent storage (e.g. `/var/lib/devtrace/snapshots`) |
 | `ACQUISITION_TEMP_DIR` | absolute private temp directory (e.g. `/var/lib/devtrace/tmp`) |
 | `METRICS_TOKEN` | optional, ≥ 32 characters; enables `GET /metrics` for your scraper |
-| `AI_PROVIDER` | `disabled` (default), `openai`, `gemini`, `groq` or `ollama`; see `docs/AI_PROVIDERS.md` |
+| `AI_PROVIDERS` | empty (AI disabled, default) or a comma list of `openai`, `gemini`, `groq`, `ollama`; models, defaults and the registry file are in `docs/AI_PROVIDERS.md`. Legacy `AI_PROVIDER` still works |
 | `LOG_LEVEL` | `INFO` |
 
 Never put secrets in `VITE_*` variables: they are compiled into public JavaScript.

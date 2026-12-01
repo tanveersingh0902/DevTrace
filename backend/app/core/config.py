@@ -12,9 +12,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Hosted providers and the settings field holding their credential. Ollama is loopback-only.
 AI_CREDENTIALS = {"openai": "openai_api_key", "gemini": "gemini_api_key", "groq": "groq_api_key"}
-# Used only when AI_MODEL is not set. Operators should confirm current model availability.
-AI_DEFAULT_MODELS = {"openai": "gpt-4o-mini", "gemini": "gemini-2.5-flash",
-                     "groq": "llama-3.3-70b-versatile"}
+AI_PROVIDER_NAMES = ("openai", "gemini", "groq", "ollama")
+# Legacy AI_PROVIDER default when AI_MODEL is unset; see app/ai/models.py for the registry.
+AI_DEFAULT_MODELS = {"openai": "gpt-4o-mini", "gemini": "gemini-3.8-flash",
+                     "groq": "openai/gpt-oss-120b"}
 
 
 class Settings(BaseSettings):
@@ -97,20 +98,27 @@ class Settings(BaseSettings):
     graph_max_neighborhood_size: int = Field(default=500, ge=10, le=5000)
     graph_max_scc_report: int = Field(default=100, ge=1, le=500)
 
+    # Legacy single-provider switch, still honoured: AI_PROVIDER=<provider> enables it and, with an
+    # explicit AI_MODEL, pins the default model. AI_PROVIDERS enables several providers at once.
     ai_provider: Literal["disabled", "openai", "ollama", "gemini", "groq"] = "disabled"
-    # When AI_MODEL is unset, the active provider's default from AI_DEFAULT_MODELS is used.
     ai_model: str = Field(default="gpt-4o-mini", min_length=1, max_length=120,
                           pattern=r"^[a-zA-Z0-9._:/-]+$")
+    ai_providers_raw: str = Field(default="", validation_alias="AI_PROVIDERS")
+    # "provider:model". Unset: Gemini Flash when Gemini is usable, else the first usable model.
+    ai_default_model: str | None = Field(default=None, max_length=140, pattern=r"^[a-z]+:[a-zA-Z0-9._:/-]+$")
+    # Optional allow-list of "provider:model" entries; unset allows every registry model.
+    ai_models_raw: str = Field(default="", validation_alias="AI_MODELS")
+    # Installed local models offered for Ollama, comma separated.
+    ai_ollama_models_raw: str = Field(default="", validation_alias="AI_OLLAMA_MODELS")
+    # JSON file that adds or overrides registry entries without a code change (docs/AI_PROVIDERS.md).
+    ai_model_registry_file: Path | None = None
     # Credentials are server-side only: never serialized to clients, logs or other providers.
     openai_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     # json_object: provider JSON mode (default). json_schema: also send the answer schema to
-    # providers that enforce it. Server-side validation is authoritative either way.
+    # models whose registry entry supports it. Server-side validation is authoritative either way.
     ai_response_format: Literal["json_object", "json_schema"] = "json_object"
-    # Gemini thinking tokens count against AI_MAX_OUTPUT_TOKENS. 0 disables thinking (Flash);
-    # -1 is Gemini's dynamic budget, for models that cannot disable thinking (Pro).
-    ai_gemini_thinking_budget: int = Field(default=0, ge=-1, le=4096)
     ai_timeout_seconds: float = Field(default=45, gt=0, le=120)
     ai_max_retries: int = Field(default=1, ge=0, le=2)
     ai_max_input_bytes: int = Field(default=24000, ge=256, le=64000)
@@ -126,13 +134,35 @@ class Settings(BaseSettings):
     def provider_defaults(self):
         if "ai_model" not in self.model_fields_set:
             self.ai_model = AI_DEFAULT_MODELS.get(self.ai_provider, self.ai_model)
-        # The Gemini model name is part of the request path: allow one optional models/ prefix only.
-        if self.ai_provider == "gemini" and not re.fullmatch(r"(models/)?[a-zA-Z0-9][a-zA-Z0-9._-]*",
-                                                             self.ai_model):
-            raise ValueError("AI_MODEL must be a plain Gemini model name such as gemini-2.5-flash.")
-        if self.ai_gemini_thinking_budget >= self.ai_max_output_tokens:
-            raise ValueError("AI_GEMINI_THINKING_BUDGET must be below AI_MAX_OUTPUT_TOKENS.")
+        # A Gemini model name becomes part of the request path.
+        if self.ai_provider == "gemini" and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", self.ai_model):
+            raise ValueError("AI_MODEL must be a plain Gemini model name such as gemini-3.8-flash.")
+        unknown = set(self.ai_providers) - set(AI_PROVIDER_NAMES)
+        if unknown:
+            raise ValueError("AI_PROVIDERS may list only: " + ", ".join(AI_PROVIDER_NAMES) + ".")
+        for entry in self.ai_models + ([self.ai_default_model] if self.ai_default_model else []):
+            provider, _, model = entry.partition(":")
+            if provider not in AI_PROVIDER_NAMES or not model:
+                raise ValueError("AI_MODELS and AI_DEFAULT_MODEL entries must be provider:model.")
         return self
+
+    @property
+    def ai_providers(self) -> list[str]:
+        return [p.strip() for p in self.ai_providers_raw.split(",") if p.strip()]
+
+    @property
+    def ai_models(self) -> list[str]:
+        return [m.strip() for m in self.ai_models_raw.split(",") if m.strip()]
+
+    @property
+    def ai_ollama_models(self) -> list[str]:
+        return [m.strip() for m in self.ai_ollama_models_raw.split(",") if m.strip()]
+
+    @property
+    def ai_enabled_providers(self) -> list[str]:
+        """AI_PROVIDERS plus the legacy AI_PROVIDER, in that order, without duplicates."""
+        legacy = [] if self.ai_provider == "disabled" else [self.ai_provider]
+        return list(dict.fromkeys(self.ai_providers + legacy))
 
     @model_validator(mode="after")
     def lease_timing(self):
@@ -156,9 +186,10 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL must not use the development credentials")
         if self.log_level.upper() == "DEBUG":
             problems.append("LOG_LEVEL must not be DEBUG")
-        key = AI_CREDENTIALS.get(self.ai_provider)
-        if key and getattr(self, key) is None:
-            problems.append(f"{key.upper()} must be set when AI_PROVIDER={self.ai_provider}")
+        for provider in self.ai_enabled_providers:
+            key = AI_CREDENTIALS.get(provider)
+            if key and getattr(self, key) is None:
+                problems.append(f"{key.upper()} must be set when {provider} is enabled")
         if problems:
             raise ValueError("Unsafe production configuration: " + "; ".join(problems) + ".")
         return self

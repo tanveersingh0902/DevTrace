@@ -166,37 +166,64 @@ $env:AI_PROVIDER = 'openai'; $env:AI_MODEL = 'gpt-4o-mini'   # or: ollama + an i
    the right lines, that Stop cancels, and that usage appears.
 3. Record the results here and change the status line above.
 
-## Project PRISM — multi-provider extension (2026-12-01)
+## Project PRISM — multi-provider models and registry (2026-12-01)
 
 Branch `feature/prism-multi-provider-ai`. Google Gemini and Groq were added beside OpenAI and
-Ollama inside the existing `JSONProvider`, with no SDK or other new dependency, no migration and
-no change to retrieval or grounding semantics. See [AI providers](AI_PROVIDERS.md).
+Ollama inside the existing `JSONProvider`. A model registry (`app/ai/models.py`) and a model
+selector were also added. There is no SDK or other new dependency, no migration and no change to
+retrieval or grounding semantics. See [AI providers](AI_PROVIDERS.md).
+
+### Model ID verification
+
+Each identifier was checked against the provider's official documentation on 2026-12-01.
+That check changed the first PRISM draft, which had used `gemini-2.5-flash` and
+`llama-3.3-70b-versatile` as defaults:
+
+| Requested | Registry entry | Documentation finding |
+| --- | --- | --- |
+| Gemini Flash | `gemini-3.8-flash` (preferred default) | Stable; 1,048,576 / 65,536 tokens; `thinkingLevel` low/medium/high, `minimal` rejected |
+| Gemini Flash-Lite | `gemini-3.5-flash-lite` | Stable; `thinkingLevel` minimal–high |
+| Gemini Pro | `gemini-3.1-pro-preview` | **Preview only**; no stable Pro text model is listed |
+| — | `gemini-2.5-flash` / `-pro` not offered | Deprecated; requests "automatically route" to other models from 2026-12-01 |
+| Groq GPT-OSS 120B / 20B | `openai/gpt-oss-120b` (Groq default), `openai/gpt-oss-20b` | Production; 131,072 / 65,536; strict JSON schema; `reasoning_effort` |
+| Groq Llama 3.3 70B | `llama-3.3-70b-versatile`, off by default | Deprecations page: shutdown 2026-08-16 for free/developer tiers (enterprise unaffected). The models page still lists it as Production; this **conflict is unresolved** |
+| OpenAI (existing) | `gpt-4o-mini` | **Deprecated**, shutdown announced for 2027-01-14; the replacement was not verified or added |
+
+### Requirements
 
 | Requirement | Actual state |
 | --- | --- |
-| Gemini adapter | `generateContent` over httpx. Key in `x-goog-api-key`, never in the URL. System instruction, JSON MIME type, `thinkingConfig`, optional `responseSchema`. Thought parts are excluded from the answer, and thinking tokens are billed as output |
-| Groq adapter | OpenAI-compatible Chat Completions. `json_object` by default, `json_schema` opt-in |
-| Configuration | `AI_PROVIDER` ∈ `disabled/openai/gemini/groq/ollama`; per-provider default model; `GEMINI_API_KEY`, `GROQ_API_KEY`; `AI_RESPONSE_FORMAT`; `AI_GEMINI_THINKING_BUDGET`. Existing timeout, retry, input/output and daily budgets apply unchanged. Production startup refuses a hosted provider without a key |
-| Failure handling | Gemini 400 `API_KEY_INVALID` → `ai_credentials_rejected`; Gemini `…PerDay…` and Groq "per day" 429 → `ai_provider_quota_exhausted` (single attempt); Groq `json_validate_failed` → `ai_invalid_output`, 413 → `ai_input_limit`, 498 → retried outage; a `Retry-After` over 5 s is not waited for |
-| Status and UI | `/ai/status` adds `providers` (configured/active flags only), `connection` (project-scoped last provider outcome) and `response_format`. The assistant header shows the provider, model, connection badge, and where excerpts are sent |
-| Data boundaries | One active provider. No fallback after a failure. A provider or model switch fails queued questions with `ai_configuration_changed`, and nothing is sent. Only the active provider's key is sent |
-| Grounding, SSE, cancellation, usage | Unchanged code paths. End-to-end tests run all four modes through the real `JSONProvider` with a mocked Gemini/Groq HTTP host, and compare every citation with the exact span that was sent |
-| Live Gemini/Groq smoke | **Blocked**: no `GEMINI_API_KEY` or `GROQ_API_KEY` exists on this workstation. The smoke prints `ai_credentials_missing` and sends no request |
-| Live OpenAI smoke (regression) | Real request on 2026-12-01: `ai_provider_quota_exhausted`, the same account state as Phase 10. The refactored adapter still classifies OpenAI's real error correctly |
+| Gemini / Groq adapters | Gemini: `generateContent` with the key in `x-goog-api-key`, `thinkingLevel` and `responseJsonSchema`. Groq: OpenAI-compatible, low `reasoning_effort`, `include_reasoning: false`, no `store` (documented as unsupported) |
+| Registry and server configuration | `AI_PROVIDERS`, `AI_DEFAULT_MODEL`, `AI_MODELS` allow-list, `AI_OLLAMA_MODELS`, and `AI_MODEL_REGISTRY_FILE` (strict JSON: add, override or disable entries without code changes; an invalid file fails closed). Legacy `AI_PROVIDER`/`AI_MODEL` are honoured |
+| Default | `AI_DEFAULT_MODEL`, then a pinned legacy `AI_MODEL`, then Gemini 3.8 Flash when Gemini has a key, then the first usable model. A configured but unusable default is reported, never replaced |
+| No silent switching | The message records its model, and the worker uses only that model. A model that became unavailable fails the question (`ai_configuration_changed`) with nothing sent. Answers from a different model are rejected (`ai_model_mismatch`). The UI keeps the conversation's model, blocks sending when it is unavailable, and announces provider changes |
+| Selector and indicators | Native grouped `<select>` labelled "Model", with disabled unavailable options and their reasons. Badges show status, structured output, reasoning/thinking, hosted/local and connection. Also shown: context and output limits, shutdown warnings, and where excerpts are sent |
+| Availability | Per model: `provider_not_enabled`, `credentials_missing`, `not_allowed`, `disabled`, `retired`, `context_too_small`. Connection state comes from each model's latest outcome in the project |
+| Keys | Never in `/ai/status`, the registry or logs. Only the chosen provider's key is sent. Production startup requires a key for every enabled hosted provider |
+| Budgets, authorization, isolation, citations | Unchanged reservation and limits; output is `min(AI_MAX_OUTPUT_TOKENS, model limit)`. End-to-end tests cover all four modes, exact citation spans, SSE, outsider/owner 404 and per-project connection state |
 
-PRISM verification on 2026-12-01 (Windows, local PostgreSQL 18, `devtrace_test`):
+### Live provider results
+
+- **Live Gemini and Groq: blocked.** No `GEMINI_API_KEY` or `GROQ_API_KEY` exists on this
+  workstation. `python -m app.ai.smoke --model <each of the six Gemini/Groq models>` printed
+  `ai_credentials_missing` and sent no request.
+- **Live OpenAI: real request failed on quota.** `smoke --all` with
+  `AI_PROVIDERS=gemini,groq,openai` targeted only the available `openai:gpt-4o-mini`, which
+  returned `ai_provider_quota_exhausted` (the same account state as Phase 10).
+- **Diagnostics** reported a warning for the announced `gpt-4o-mini` shutdown.
+
+### Verification on 2026-12-01
+
+Windows, local PostgreSQL 18, `devtrace_test`:
 
 | Check | Observed result |
 | --- | --- |
-| Full backend suite (`pytest`, `TEST_DATABASE_URL` set) | **442 tests: 441 passed, 1 skipped** (opt-in benchmark), 0 failed, 198 s |
-| New `test_ai_prism.py` | 53 tests: 49 adapter/config contract tests (mocked HTTP) and 4 PostgreSQL end-to-end tests (Gemini and Groq: four modes, citations, SSE, outsider/owner 404, status; failure-to-connection mapping; no rerouting after a provider switch) |
-| Existing AI tests | `test_ai_provider.py` 29, `test_ai.py`, `test_ai_eval.py` pass unchanged, apart from test doubles accepting the new `schema` keyword |
-| Ruff (`check app tests alembic`) | Passed |
-| ESLint, `tsc -b`, design-token check | Passed |
-| Vitest | 13 files, **108/108 passed** (7 new provider-status tests) |
-| Production build | Passed. Main bundle 99.13 kB gzip; the AI workspace remains a lazy chunk |
-| Playwright (desktop + mobile) | **27/27 passed**. No browser scenario renders the AI header, so the new header is covered by Vitest only |
-| Live Gemini / Groq | **Blocked**: no credentials |
+| Full backend suite (clean rerun) | **465 tests: 464 passed, 1 skipped** (opt-in benchmark), 0 failed, 421 s |
+| AI test files | `test_ai_models.py` (18: verified catalogue, defaults, availability, registry file, exact-model requests, refusal without substitution, four PostgreSQL end-to-end tests), `test_ai_prism.py`, `test_ai_provider.py`, `test_ai.py`, `test_ai_eval.py`: 142 AI tests, all pass |
+| Earlier run | 1 failure: `test_observability` expected the AI diagnostic to `pass`. It now `warn`s about the `gpt-4o-mini` shutdown, which still exits 0. The assertion was updated to require that warning |
+| Ruff, ESLint, `tsc -b`, design tokens, production build | Passed. Main bundle 99.13 kB gzip; the AI workspace chunk is 9.13 kB gzip |
+| Vitest | 13 files, **112/112 passed** (11 new provider/model tests). One test was first written assuming US number formatting; the workstation locale is `en-IN`, so it is now locale-independent |
+| Playwright (desktop + mobile) | **27/27 passed**. No browser scenario opens the AI tab, so the selector is covered by Vitest/jsdom only |
 
 ## Verification (local, deterministic providers)
 
