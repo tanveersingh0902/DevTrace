@@ -4,6 +4,33 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ## Unreleased — 0.2.0-rc.1 candidate
 
+### Project PRISM — Multi-provider AI and model registry
+
+- Added Google Gemini (`generateContent`; key sent in a header) and Groq
+  (OpenAI-compatible) providers beside OpenAI and Ollama. No new dependencies or migrations.
+- Added a model registry with identifiers checked against provider documentation on
+  2026-12-01:
+  - Gemini 3.8 Flash (preferred default), 3.5 Flash-Lite and 3.1 Pro (preview).
+  - Groq GPT-OSS 120B and 20B; Llama 3.3 70B is deprecated and off by default.
+  - OpenAI `gpt-4o-mini` (deprecated; shutdown 2027-01-14) and Ollama local models.
+- Each registry entry carries its context window, output limit, structured-output and
+  reasoning capabilities, lifecycle status and source.
+- Operators configure models on the server with `AI_PROVIDERS`, `AI_DEFAULT_MODEL`,
+  `AI_MODELS`, `AI_OLLAMA_MODELS` and `AI_MODEL_REGISTRY_FILE` (validated JSON), with no
+  code changes. Legacy `AI_PROVIDER`/`AI_MODEL` still work.
+- Gemini 3 requests use `thinkingLevel` and `responseJsonSchema`. GPT-OSS requests use low
+  `reasoning_effort` and never return reasoning text.
+- Each question records its exact model, and the worker uses only that model. A model that
+  becomes unavailable fails the question; no other model or provider is substituted.
+- Added an accessible model selector (native grouped select) to the assistant. It shows
+  capability badges, context and output limits, lifecycle warnings, per-model availability
+  and connection state, and where excerpts are sent. Conversations keep their last model.
+- Classified provider-specific failures: Gemini HTTP 400 `API_KEY_INVALID`; Gemini/Groq
+  daily-quota 429s; model 404/decommissioned; Groq `json_validate_failed`/413/498; long
+  `Retry-After`.
+- Added `python -m app.ai.smoke --model/--all`, per-model diagnostics and
+  [AI providers](docs/AI_PROVIDERS.md) documentation.
+
 ### Phase 10 — Project LAUNCH
 
 - Added native Windows/Linux setup, startup, database control and diagnostic commands.

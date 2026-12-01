@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from sqlalchemy import or_, select, update
 
+from app.ai import models
 from app.ai.grounding import generate
 from app.ai.provider import JSONProvider, ProviderError
 from app.ai.retrieval import retrieve
@@ -53,13 +54,19 @@ class AIWorker:
             if row is None or row.fence != fence or row.status != "running":
                 raise ProviderError("ai_cancelled")
             thread, projects = self.authorized(db, row)
-            if (row.provider, row.model) != (self.settings.ai_provider, self.settings.ai_model):
+            # Use exactly the model recorded when the question was accepted. If it is no longer
+            # available, fail: never substitute another model or provider.
+            try:
+                spec = models.available(self.settings, row.provider, row.model)
+            except models.RegistryError:
+                spec = None
+            if spec is None:
                 raise ProviderError("ai_configuration_changed")
             if (self.settings.ai_max_input_bytes + self.settings.ai_max_output_tokens) * (self.settings.ai_max_retries + 1) > row.reserved_tokens:
                 raise ProviderError("ai_configuration_changed")
             ctx = retrieve(projects, self.settings, thread.project_id, thread.run_id,
                            row.question, row.selection, row.mode)
-            return ctx, row.question, row.mode
+            return ctx, row.question, row.mode, spec
 
     def check(self, mid, fence):
         with self.sessions() as db:
@@ -99,8 +106,8 @@ class AIWorker:
         mid, fence = claim
         task = None
         try:
-            ctx, question, mode = self.prepare(mid, fence)
-            task = asyncio.create_task(generate(self.provider, ctx, question, mode))
+            ctx, question, mode, spec = self.prepare(mid, fence)
+            task = asyncio.create_task(generate(self.provider, ctx, question, mode, spec))
             while not task.done():
                 await asyncio.wait({task}, timeout=0.3)
                 if not self.check(mid, fence):

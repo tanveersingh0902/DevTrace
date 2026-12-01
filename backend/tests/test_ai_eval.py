@@ -65,11 +65,11 @@ class Capture:
     def __init__(self):
         self.calls = []
 
-    async def complete(self, *, instruction, context):
+    async def complete(self, *, instruction, context, schema=None, model=None):
         self.calls.append((instruction, context))
         first = json.loads(context)["repository_data"]["evidence"][0]["id"]
         return Completion(json.dumps(dict(abstained=False, claims=[dict(kind="fact", text="Declared here.",
-                          citations=[first])], uncertainty=["Static only."])), "test", "fixture", 10, 5, "stop")
+                          citations=[first])], uncertainty=["Static only."])), *((model.provider, model.id) if model else ("test", "fixture")), 10, 5, "stop")
 
 
 HOSTILE = [

@@ -1,6 +1,6 @@
 # Current release preparation
 
-[Phase 10 — LAUNCH](PHASE_10_MILESTONES.md) · [Native setup](LOCAL_SETUP.md) · [Draft release notes](RELEASE_NOTES.md)
+[Phase 10 — LAUNCH](PHASE_10_MILESTONES.md) · [Native setup](LOCAL_SETUP.md) · [AI providers](AI_PROVIDERS.md) · [Draft release notes](RELEASE_NOTES.md)
 
 # DevTrace Documentation
 
