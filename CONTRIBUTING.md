@@ -4,7 +4,7 @@ Start with the [roadmap](ROADMAP.md) to see which capabilities exist and which m
 
 ## Set up a working copy
 
-Follow the [PowerShell setup and testing guide](README.md#local-development-on-windows) to create a Python virtual environment, install the API and frontend, and migrate local PostgreSQL. Keep a separate local database ending in `_test` for the integration suite.
+Follow the [Windows and Linux native setup guide](docs/LOCAL_SETUP.md) to create a Python virtual environment, install the API and frontend, and migrate local PostgreSQL. Keep a separate local database ending in `_test` for the integration suite. Run `scripts/dev.ps1 doctor` or `bash scripts/dev.sh doctor` before diagnosing application problems.
 
 If you contribute from a fork, clone your fork and add the project as `upstream`. Start each change from the current upstream main branch.
 
@@ -23,7 +23,7 @@ Keep each pull request focused on one problem. Preserve the route, service and r
 | Change | Checks before review |
 | --- | --- |
 | Backend or migrations | Run the complete pytest suite with `TEST_DATABASE_URL` set. Run `alembic upgrade head` and `alembic check` using the repository config. Add coverage for changed behavior. |
-| Frontend | Run the TypeScript check, Vitest in single-run mode, and the production build. Include screenshots for visible changes. |
+| Frontend | Run ESLint, TypeScript, Vitest in single-run mode, the production build and Playwright. Include screenshots for visible changes and check keyboard access, mobile layout and reduced motion. |
 | Documentation or CI | Check changed links, YAML and command examples. Run the jobs affected by workflow changes. |
 | Every pull request | Inspect the diff for unintended files and credentials. Run `git diff --check`. Record any skipped checks and why. |
 

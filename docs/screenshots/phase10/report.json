@@ -1,0 +1,26 @@
+[
+  {
+    "name": "desktop-dark",
+    "width": 1440,
+    "height": 900,
+    "theme": "dark",
+    "fixtureData": true,
+    "overflow": 0
+  },
+  {
+    "name": "mobile-dark",
+    "width": 393,
+    "height": 851,
+    "theme": "dark",
+    "fixtureData": true,
+    "overflow": 0
+  },
+  {
+    "name": "mobile-light",
+    "width": 393,
+    "height": 851,
+    "theme": "light",
+    "fixtureData": true,
+    "overflow": 0
+  }
+]

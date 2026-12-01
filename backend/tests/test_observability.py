@@ -220,3 +220,16 @@ def test_diagnostics_against_postgres(env, pg_engine, monkeypatch, tmp_path):  #
     assert checks["migrations"]["status"] == "pass" and checks["migrations"]["current"] == checks["migrations"]["head"]
     assert checks["queue"]["status"] in {"pass", "warn"}
     assert "password" not in json.dumps(report).lower()
+
+
+def test_diagnostics_fails_promptly_when_database_is_unreachable():
+    """A supervisor preflight must exit with a failure, not stall, when PostgreSQL is down (Phase 10.5)."""
+    import time
+    from types import SimpleNamespace
+
+    from app.diagnostics import database_checks
+    started = time.monotonic()
+    results = database_checks(SimpleNamespace(database_url="postgresql+psycopg://nobody:x@127.0.0.1:1/none"))
+    assert [(r["name"], r["status"]) for r in results] == [("database", "fail")]
+    assert "nobody" not in json.dumps(results)
+    assert time.monotonic() - started < 60

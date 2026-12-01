@@ -1,0 +1,29 @@
+[Unit]
+Description=DevTrace worker %i
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=devtrace
+Group=devtrace
+WorkingDirectory=/opt/devtrace
+EnvironmentFile=/etc/devtrace/devtrace.env
+Environment=APP_ENV=production
+ExecStartPre=/opt/devtrace/backend/.venv/bin/python -m app.diagnostics
+ExecStart=/opt/devtrace/backend/.venv/bin/python -m app.workers --worker-id %H-%i
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=330
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/devtrace
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

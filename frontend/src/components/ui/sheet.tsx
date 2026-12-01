@@ -35,7 +35,7 @@ export const SheetContent = forwardRef<ElementRef<typeof SheetPrimitive.Content>
     <SheetPrimitive.Overlay data-slot="sheet-overlay" className={overlayClass}/>
     <SheetPrimitive.Content ref={ref} data-slot="sheet-content" className={cn(sheetVariants({ side }), className)} {...props}>
       {children}
-      <SheetPrimitive.Close data-slot="sheet-close" className="absolute right-4 top-4 grid size-8 place-items-center rounded-md text-fg-muted transition-colors duration-fast hover:bg-surface-3 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <SheetPrimitive.Close data-slot="sheet-close" className="absolute right-4 top-4 grid size-11 place-items-center rounded-md text-fg-muted transition-colors duration-fast hover:bg-surface-3 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         <X className="size-4" aria-hidden/><span className="sr-only">Close</span>
       </SheetPrimitive.Close>
     </SheetPrimitive.Content>

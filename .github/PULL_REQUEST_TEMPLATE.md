@@ -39,3 +39,5 @@
 - [ ] I ran the relevant checks and recorded the results above.
 - [ ] I added regression coverage for changed behavior where appropriate.
 - [ ] I checked the documentation and migration impact.
+- [ ] I recorded live-provider and production-host gates separately from fixture tests.
+- [ ] For release work, I updated `docs/PHASE_10_MILESTONES.md` with measured results and remaining blockers.

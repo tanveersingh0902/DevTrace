@@ -1,3 +1,5 @@
+> Historical report: AI infrastructure and CI arrived in Phases 8–9; Phase 10 implements F4. Read [current gates](../PHASE_10_MILESTONES.md) before treating any historical blocker as current.
+
 # Project AURA 3–9: Shell, pages, workspace, graphs, motion, brand and release readiness
 
 **Date:** 2026-11-30 · **Branch:** `aura/03-09-complete-transformation` (based on `aura/02-visual-foundation`, not pushed) · **Design system:** [MASTER](../../design-system/MASTER.md) · **Previous phase:** [AURA_2_FOUNDATION.md](AURA_2_FOUNDATION.md)
@@ -67,11 +69,11 @@ Tests changed in this PR because behaviour intentionally changed (D12): the land
 
 ### 4.3 Lighthouse
 
-LIGHTHOUSE_RESULTS
+Historical Lighthouse results are preserved in `.local/lighthouse/summary.json` on the original workstation, not a portable acceptance artifact. Current reruns and limitations are recorded in [Phase 10](../PHASE_10_MILESTONES.md). No missing measurement is inferred here.
 
 ### 4.4 Screenshots and browser checks
 
-SCREENSHOT_RESULTS
+Fixture screenshots and browser metadata are committed in [aura9/](aura9/), including `report.json`. They demonstrate appearance, not live-provider or production-host acceptance.
 
 ### 4.5 Bundle (gzip, `vite build`)
 
@@ -90,7 +92,7 @@ The roadmap's explorer budget counts Recharts and Shiki "lazy parts" together wi
 
 ### 4.6 Backend
 
-BACKEND_RESULTS
+Backend verification was subsequently performed in [Phase 9](../PHASE_9_MILESTONES.md). See [Phase 10](../PHASE_10_MILESTONES.md) for current PostgreSQL results.
 
 ## 5. Dependency changes
 

@@ -1,5 +1,11 @@
 # Development Status
 
+## Phase 10 — Project LAUNCH, release gates open
+
+Candidate versions: frontend `0.2.0-rc.1`, Python `0.2.0rc1`. Mobile bottom sheets, persistent inspector IDs, CSP-compatible theme initialization and native Windows/Linux tooling are implemented. Production readiness is **not claimed**. [Current measured results and blockers](docs/PHASE_10_MILESTONES.md) · [Draft release notes](docs/RELEASE_NOTES.md).
+
+Historical sections below retain results at their original dates. Phase 9 baseline CI and CodeQL subsequently passed; current release decisions must use the Phase 10 report.
+
 ## Phase 9 — Project ATLAS implemented locally; release blockers open
 
 Python language support, relationship confidence, performance (linear graph build, `COPY`

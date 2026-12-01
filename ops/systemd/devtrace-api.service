@@ -1,0 +1,28 @@
+[Unit]
+Description=DevTrace API
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=devtrace
+Group=devtrace
+WorkingDirectory=/opt/devtrace
+EnvironmentFile=/etc/devtrace/devtrace.env
+Environment=APP_ENV=production
+ExecStartPre=/opt/devtrace/backend/.venv/bin/python -m app.diagnostics
+ExecStart=/opt/devtrace/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=330
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/devtrace
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

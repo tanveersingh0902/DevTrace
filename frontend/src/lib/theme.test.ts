@@ -54,14 +54,17 @@ describe("theme store", () => {
 });
 
 describe("no-flash contract", () => {
-  it("the inline script in index.html uses the same key, values and default as the store", () => {
+  it("the blocking external script uses the same key, values and default under a self-only CSP", () => {
     const html = read("../../index.html");
-    expect(html).toContain(`localStorage.getItem("${THEME_STORAGE_KEY}")`);
+    const script = read("../../public/theme.js");
+    expect(script).toContain(`localStorage.getItem("${THEME_STORAGE_KEY}")`);
     expect(html).toContain('<html lang="en" data-theme="dark">');
-    expect(html).toContain('var root = document.documentElement, theme = "dark"');
-    expect(html).toContain('"(prefers-color-scheme: light)"');
+    expect(script).toContain('var root = document.documentElement, theme = "dark"');
+    expect(script).toContain('"(prefers-color-scheme: light)"');
     // The script must run before the app module so the first paint already has the right theme.
-    expect(html.indexOf("devtrace.ui.theme")).toBeLessThan(html.indexOf("/src/main.tsx"));
+    expect(html).toContain('<script src="/theme.js"></script>');
+    expect(html).not.toContain('<script>');
+    expect(html.indexOf("/theme.js")).toBeLessThan(html.indexOf("/src/main.tsx"));
   });
 });
 

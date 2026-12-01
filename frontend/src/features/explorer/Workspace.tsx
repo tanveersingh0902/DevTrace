@@ -4,6 +4,7 @@ import { ArrowLeft, Info, LoaderCircle, MousePointerClick, TriangleAlert, X } fr
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/cn";
+import { usePreference } from "@/lib/preferences";
 import { useHotkeys } from "@/lib/hotkeys";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, LoadingState } from "../../components/PageState";
@@ -22,11 +23,13 @@ import { FileTree, FilterPanel, SEARCH_INPUT_ID, SearchPanel } from "./Sidebar";
 import { FindingList } from "./Findings";
 import { IdeLayout } from "./IdeLayout";
 import { nodeInsights, runFindings } from "./insights";
-// Recharts loads only when the Analytics tab opens.
+// Analytics loads only when its tab opens.
 const Analytics = lazy(() => import("./Analytics"));
 
 type OpenTab = { key: string; label: string; kind?: GraphNodeKind };
 const MAX_TABS = 6;
+const validTabKeys = (value: unknown): value is string[] => Array.isArray(value) && value.length <= MAX_TABS &&
+  value.every(key => typeof key === "string" && /^(node|edge):[a-zA-Z0-9_-]{1,128}$/.test(key));
 const KIND_DOT: Record<GraphNodeKind, string> = { file: "bg-graph-file", module: "bg-graph-module", symbol: "bg-graph-symbol", external: "bg-graph-external", unresolved: "bg-graph-unresolved" };
 import { useRequest } from "./useRequest";
 
@@ -220,21 +223,22 @@ export function Workspace({ projectId, runId }: { projectId: string; runId: stri
   const resetQuery: ProjectionQuery = { depth: 1, direction: "both", kinds: DEFAULT_NODE_KINDS, edgeKinds: EDGE_KINDS,
     excludeTypeOnly: false, maxNodes: DEFAULT_MAX_NODES, maxEdges: DEFAULT_MAX_EDGES };
 
-  // Recently inspected entities, like editor tabs (session only; the URL still holds the one selection).
-  const [openTabs, setOpenTabs] = useState<OpenTab[]>([]);
+  // Persist only opaque IDs, scoped to an immutable run; never repository names or source.
+  // Labels are reconstructed from authorized API data. The URL remains the active selection.
+  const [tabKeys, setTabKeys] = usePreference<string[]>("explorer." + projectId + "." + runId + ".tabs", [], validTabKeys);
+  const openTabs: OpenTab[] = tabKeys.map(key => {
+    const node = key.startsWith("node:") ? nodeIndex.get(key.slice(5)) : undefined;
+    return { key, kind: node?.kind, label: key.startsWith("node:") ? safeText(node?.label ?? "Node " + key.slice(5, 13), 40) : "Relationship" };
+  });
   const activeKey = selectedNode ? "node:" + selectedNode : selectedEdge ? "edge:" + selectedEdge : undefined;
   useEffect(() => {
     if (!activeKey) return;
-    const node = selectedNode ? nodeIndex.get(selectedNode) : undefined;
-    const label = selectedNode ? safeText(node?.label ?? "Node " + selectedNode.slice(0, 8), 40) : "Relationship";
-    setOpenTabs(previous => previous.some(item => item.key === activeKey)
-      ? previous.map(item => item.key === activeKey && item.label !== label ? { ...item, label, kind: node?.kind } : item)
-      : [...previous, { key: activeKey, label, kind: node?.kind }].slice(-MAX_TABS));
-  }, [activeKey, nodeIndex, selectedNode]);
+    if (validTabKeys([activeKey]) && !tabKeys.includes(activeKey)) setTabKeys([...tabKeys, activeKey].slice(-MAX_TABS));
+  }, [activeKey, tabKeys, setTabKeys]);
   const openTab = (key: string) => key.startsWith("node:") ? select({ node: key.slice(5) }) : select({ edge: key.slice(5) });
   const closeTab = (key: string) => {
     const rest = openTabs.filter(item => item.key !== key);
-    setOpenTabs(rest);
+    setTabKeys(rest.map(item => item.key));
     if (key === activeKey) { const next = rest.at(-1); if (next) openTab(next.key); else select({}); }
   };
 

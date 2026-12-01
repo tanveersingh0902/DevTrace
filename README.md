@@ -5,6 +5,10 @@
 
 DevTrace is an open-source project for understanding how a codebase fits together. Its vision is a navigable map of files, symbols, and dependencies, with AI explanations that cite a specific repository revision.
 
+Phase 10 is preparing **0.2.0-rc.1**, not a production release. See the
+[measured acceptance gates](docs/PHASE_10_MILESTONES.md), [draft release notes](docs/RELEASE_NOTES.md),
+and [Windows/Linux native setup](docs/LOCAL_SETUP.md).
+
 ## The problem
 
 Tracing a request through an unfamiliar repository often means following imports by hand and checking whether an architecture diagram still matches the code. DevTrace aims to let a developer follow those relationships back to the source lines that support them.
@@ -52,26 +56,26 @@ Phase 4 merged through PR #21 (`e2be06d`) and Phase 5 through PR #23 (`a0791f0`)
 
 | Layer | Current implementation |
 | --- | --- |
-| Browser | React, TypeScript, React Router, Vite, Tailwind CSS (Obsidian Aurora tokens), shadcn/ui on Radix, Axios, React Flow (`@xyflow/react`), dagre layout, React Resizable Panels, cmdk, Recharts, Shiki, Motion, Sonner, Lucide |
+| Browser | React, TypeScript, React Router, Vite, Tailwind CSS (Obsidian Aurora tokens), shadcn/ui on Radix, Axios, React Flow (`@xyflow/react`), dagre layout, React Resizable Panels, cmdk, dependency-free analytics, Shiki, Motion, Sonner, Lucide |
 | API & Worker | Python, FastAPI, Pydantic Settings, Argon2id, Tree-sitter, NetworkX |
 | Persistence | PostgreSQL, SQLAlchemy 2, psycopg 3, Alembic |
 | Verification | pytest, Vitest, React Testing Library, Playwright, axe-core, Lighthouse, ESLint, TypeScript compiler |
 
-The backend is a modular monolith. Both the browser and API clients use the same registration service.
+The backend is a modular monolith. PostgreSQL coordinates durable jobs; the worker handles import, analysis and AI generation.
 
 ```mermaid
 flowchart LR
-    Browser["Browser"] --> UI["React dashboard"]
-    UI --> Route["FastAPI registration route"]
-    Client["API client"] --> Route
-    Route --> Limit["Rate limit service"]
-    Route --> Register["Registration service"]
-    Limit --> Repo["Repositories"]
-    Register --> Repo
-    Repo --> DB[("PostgreSQL")]
+    Browser[Browser] -->|HTTPS| Proxy[Reverse proxy]
+    Proxy --> UI[Static React app]
+    Proxy --> API[FastAPI]
+    API --> DB[(PostgreSQL)]
+    Worker[Durable worker] --> DB
+    Worker --> Storage[Immutable snapshots]
+    API --> Storage
+    Worker --> Provider[OpenAI or loopback Ollama]
 ```
 
-The design documents describe the intended worker, graph, and AI boundaries as well as the current API and schema. [Architecture](ARCHITECTURE.md) · [API design](API_DESIGN.md) · [Database design](DATABASE_DESIGN.md)
+The design documents describe the worker, graph, and AI boundaries as well as the current API and schema. [Architecture](ARCHITECTURE.md) · [API design](API_DESIGN.md) · [Database design](DATABASE_DESIGN.md)
 
 ## Repository structure
 
@@ -85,12 +89,12 @@ backend/
 frontend/
   src/               React app, dashboard, components, API client, and tests
   package-lock.json  npm dependency lockfile
-docs/                Phase 2–5 milestone guides and exit criteria
+docs/                Phase reports, native setup, deployment and release gates
 ```
 
 ## Local development on Windows
 
-Install Git, a standalone Python 3.11+ with the Windows launcher, Node.js 20+ with npm, and a local PostgreSQL 15+ server with its command-line tools on `PATH`. Run the examples in PowerShell. Start in the repository root unless a command changes directory.
+Install Git, a standalone Python 3.11+ with the Windows launcher, Node.js 22+ with npm, and a local PostgreSQL 16+ server with its command-line tools on `PATH`. Run the examples in PowerShell. Start in the repository root unless a command changes directory.
 
 ```powershell
 git clone https://github.com/tanveersingh0902/DevTrace.git
@@ -260,13 +264,13 @@ Browser regression tests (Playwright) run the production build against a fixture
 
 ```powershell
 npm.cmd run build
-npm.cmd run test:e2e           # 23 tests, desktop and mobile
+npm.cmd run test:e2e           # desktop and mobile regression suite
 npm.cmd run mock               # optional: browse the build with fixtures at http://localhost:4173
 ```
 
 `npm.cmd run test:visual` captures the screenshot set used in [docs/ui-ux](docs/ui-ux/AURA_3_9.md). Build with `VITE_ENABLE_SHOWCASE=true` to include the design-system showcase checks (focus visibility, reduced motion, theme flash and live contrast).
 
-CI runs the backend and frontend jobs on pushes and pull requests targeting `main`. Lint and the Playwright suite run locally; adding them to CI is listed in [AURA 3–9 follow-ups](docs/ui-ux/AURA_3_9.md#8-remaining-blockers-and-follow-ups). [CI workflow](.github/workflows/ci.yml)
+CI runs backend, frontend and Playwright jobs on pushes and pull requests targeting `main`, with separate CodeQL and Dependabot workflows. The Phase 9 baseline passed hosted CI; Phase 10 requires a new run after owner-approved publication. [CI workflow](.github/workflows/ci.yml)
 
 ## Contributing
 

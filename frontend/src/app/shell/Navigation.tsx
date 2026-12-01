@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useMatch, useNavigate, useResolvedPath } from "react-router-dom";
 import {
   ChevronsLeft, ChevronsRight, ChevronsUpDown, FolderGit2, LayoutDashboard, LayoutGrid, Settings, Users, type LucideIcon
 } from "lucide-react";
@@ -35,10 +35,12 @@ export function projectItems(project: Project): Item[] {
 /** Rail item: surface-3 + 2 px trace line on the current page (patterns/navigation.md). */
 function RailLink({ item, collapsed, onNavigate }: { item: Item; collapsed: boolean; onNavigate?: () => void }) {
   const Icon = item.icon;
+  const resolved = useResolvedPath(item.to);
+  const active = !!useMatch({ path: resolved.pathname, end: item.end ?? false });
   const link = <NavLink to={item.to} end={item.end} onClick={onNavigate} aria-label={collapsed ? item.label : undefined}
-    className={({ isActive }) => cn("group/rail relative flex h-9 items-center gap-3 rounded-md px-2.5 text-body text-fg-muted " +
+    className={cn("group/rail relative flex h-9 items-center gap-3 rounded-md px-2.5 text-body text-fg-muted " +
       "transition-colors duration-fast hover:bg-surface-3 hover:text-fg", collapsed && "justify-center px-0",
-      isActive && "bg-surface-3 font-medium text-fg")}>
+      active && "bg-surface-3 font-medium text-fg")}>
     {({ isActive }) => <>
       {isActive && <span aria-hidden className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-trace"/>}
       <Icon className={cn("size-4 shrink-0", isActive ? "text-brand-fg" : "text-fg-subtle group-hover/rail:text-fg-muted")} aria-hidden/>

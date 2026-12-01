@@ -116,3 +116,4 @@ describe("AI workspace", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The provider is rate limited");
   });
 });
+import "../../test/desktop";

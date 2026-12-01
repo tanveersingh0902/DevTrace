@@ -14,7 +14,9 @@ beforeAll(async () => { await import("../app/SignedInApp"); }, 60_000);
 class ResizeObserverShim {
   constructor(private callback: ResizeObserverCallback) {}
   observe(target: Element) {
-    this.callback([{ target, contentRect: { width: 1000, height: 700 } } as unknown as ResizeObserverEntry], this);
+    const size = [{ inlineSize: 1000, blockSize: 700 }];
+    this.callback([{ target, contentRect: { width: 1000, height: 700 },
+      borderBoxSize: size, contentBoxSize: size, devicePixelContentBoxSize: size } as unknown as ResizeObserverEntry], this);
   }
   unobserve() {}
   disconnect() {}

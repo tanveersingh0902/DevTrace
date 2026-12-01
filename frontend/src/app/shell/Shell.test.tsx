@@ -48,6 +48,8 @@ describe("application shell", () => {
     expect(document.title).toBe("Members · Atlas platform · Projects · DevTrace");
     // The rail shows the project's sections; Settings only for owners and admins.
     const rail = screen.getByRole("navigation", { name: "Primary" });
+    expect(within(rail).getByRole("link", { name: "Members" })).toHaveClass("bg-surface-3");
+    expect(within(rail).getByRole("link", { name: "Members" }).className).not.toContain("=>");
     expect(within(rail).getByRole("link", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main-content");
   });

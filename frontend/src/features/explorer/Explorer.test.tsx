@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import "../../test/desktop";
+import { resetPreferences } from "../../lib/preferences";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from "axios";
 import { auth, authClient, apiClient } from "../../lib/api-client";
@@ -117,11 +119,16 @@ function display(path: string) {
 const explorer = "/projects/" + pid + "/repositories/" + rid + "/runs/" + run;
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
-beforeAll(() => {
+beforeAll(async () => {
+  // Transform the lazy route before timing interactions; do not make the first workflow
+  // race Vite's cold module compilation when the full suite runs concurrently.
+  await import("./ExplorerPage");
   Object.defineProperty(navigator, "locks", { configurable: true, value: { request: (_: string, fn: () => unknown) => fn() } });
   Object.assign(polling, { initialMs: 5, maxMs: 5, maxPolls: 50 });
-});
+}, 60_000);
 beforeEach(async () => {
+  localStorage.clear();
+  resetPreferences();
   calls = [];
   authClient.defaults.adapter = async config => ({ data: config.url === "/auth/me" ? user : { access_token: "memory-only" },
     status: 200, statusText: "", headers: {}, config });

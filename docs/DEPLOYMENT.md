@@ -1,5 +1,8 @@
 # Production deployment (native, no Docker)
 
+Current acceptance evidence and unresolved host gates: [Phase 10](PHASE_10_MILESTONES.md).
+Developer installation: [Windows/Linux native setup](LOCAL_SETUP.md).
+
 Audience: operators deploying DevTrace on one Linux or Windows host. Phase 9.7.
 Verified on this repository's Windows development machine: environment validation
 (`python -m app.diagnostics`), `alembic upgrade head`, API + worker + built frontend behind the
@@ -92,7 +95,7 @@ DATABASE_URL=postgresql+psycopg://devtrace_owner:...@127.0.0.1/devtrace \
   python -m alembic -c backend/alembic.ini upgrade head
 ```
 
-Note: the role split above is a recommendation. The automated test suite runs with a single owning role.
+The Phase 10 local acceptance stack exercises a separate runtime role and verifies it cannot disable immutability triggers. The main automated test suite still uses a disposable owning role. For an existing installation, also grant SELECT, INSERT, UPDATE, DELETE on existing tables and USAGE, SELECT on existing sequences; default privileges apply only to future objects.
 
 ## 5. Processes
 
@@ -187,7 +190,7 @@ devtrace.example.com {
 ```
 
 `style-src 'unsafe-inline'` is required because React and React Flow set inline `style` attributes.
-Scripts stay `'self'`-only: the build emits no inline scripts and Shiki runs without WASM or `eval`.
+The theme bootstrap is an external same-origin `/theme.js` file; serve it with revalidation rather than immutable caching. Scripts stay `'self'`-only: the build emits no inline scripts and Shiki runs without WASM or `eval`.
 With nginx, use the same headers, `try_files $uri /index.html;`, and `proxy_buffering off;` on `/api/`.
 
 The refresh cookie is `Secure; HttpOnly; SameSite=Strict` scoped to `/api/v1/auth`. HTTPS is mandatory
@@ -213,7 +216,8 @@ Snapshots are immutable and content-addressed by manifest digest, so copying sto
 database dump is safe (extra snapshot directories are harmless and will be reported by reconcile).
 
 ```bash
-pg_dump --format=custom --file devtrace-$(date +%F).dump "$DATABASE_URL_OWNER"
+# Use a libpq URI (postgresql://), not the SQLAlchemy postgresql+psycopg:// URL.
+pg_dump --format=custom --file devtrace-$(date +%F).dump "$PG_BACKUP_URL"
 rsync -a --delete /var/lib/devtrace/snapshots/ /backup/devtrace/snapshots/   # robocopy /MIR on Windows
 ```
 
@@ -235,7 +239,7 @@ Do not run `reconcile --apply` until `--verify` passes and the dry-run findings 
 ## 9. Upgrades
 
 1. Back up (section 8).
-2. Stop workers (they finish their current job), keep the API running.
+2. Put the site into maintenance and stop API writes and workers (allow current jobs to finish) unless the specific migration has been verified safe for a rolling upgrade.
 3. `alembic upgrade head` as the owner role.
 4. Deploy the new backend and frontend build, then start the API and workers, then run `python -m app.diagnostics`.
 

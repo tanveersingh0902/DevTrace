@@ -18,11 +18,11 @@ export function MotionProvider({ children }: PropsWithChildren) {
 export const EASE_EMPHASIZED: Transition["ease"] = [0.2, 0.8, 0.2, 1];
 
 /**
- * Route entry transition: a 4 px rise and fade. There is no exit animation, so the next page is never delayed and the
+ * Route entry transition: a 4 px rise. Text stays opaque so contrast holds throughout entry. There is no exit animation, so the next page is never delayed and the
  * old page never lingers for assistive technology.
  */
 export function PageTransition({ id, children, className }: { id: string; children: ReactNode; className?: string }) {
-  return <m.div key={id} className={className} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
+  return <m.div key={id} className={className} initial={{ y: 4 }} animate={{ y: 0 }}
     transition={{ duration: 0.18, ease: EASE_EMPHASIZED }}>{children}</m.div>;
 }
 
@@ -41,7 +41,7 @@ export function Stagger({ children, className, as = "div" }: { children: ReactNo
 
 export function StaggerItem({ children, className, as = "div" }: { children: ReactNode; className?: string; as?: "div" | "li" }) {
   const Component = as === "li" ? m.li : m.div;
-  return <Component className={className} variants={{ hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0 } }}
+  return <Component className={className} variants={{ hidden: { y: 6 }, show: { y: 0 } }}
     transition={{ duration: 0.22, ease: EASE_EMPHASIZED }}>{children}</Component>;
 }
 

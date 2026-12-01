@@ -13,12 +13,20 @@ test.describe("mobile layouts", () => {
     expect(await axe(page)).toEqual([]);
   });
 
-  test("explorer stacks the canvas first with collapsible sections", async ({ page }) => {
+  test("explorer sheets trap focus, dismiss and restore focus without overflow", async ({ page }) => {
     await page.goto(explorer);
     await signedIn(page);
-    await expect(page.locator("[data-layout=stacked]")).toBeVisible();
+    await expect(page.locator("[data-layout=sheets]")).toBeVisible();
     await expect(page.locator(".react-flow__node").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Explorer", exact: true })).toHaveAttribute("aria-expanded", "true");
+    const trigger = page.getByRole("button", { name: "Explorer", exact: true });
+    await trigger.click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(sheet).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   });
 
   test.describe("signed out", () => {

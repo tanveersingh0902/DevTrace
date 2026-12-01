@@ -119,7 +119,9 @@ class JSONProvider:
                         if len(error_body) <= 16384:
                             try:
                                 error = json.loads(error_body).get("error", {})
-                                if error.get("code") == "insufficient_quota":
+                                # OpenAI reports exhaustion as code "insufficient_quota" or as type
+                                # "insufficient_quota" with a narrower code such as "credit_balance_exhausted".
+                                if "insufficient_quota" in (error.get("code"), error.get("type")):
                                     raise ProviderError("ai_provider_quota_exhausted")
                             except (ValueError, AttributeError, TypeError):
                                 pass
