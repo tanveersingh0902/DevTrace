@@ -23,6 +23,8 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     plugins: [react()],
+    // Keep font files external: the production CSP intentionally permits only same-origin fonts.
+    build: { assetsInlineLimit: 0 },
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     server: {
       host: "localhost",

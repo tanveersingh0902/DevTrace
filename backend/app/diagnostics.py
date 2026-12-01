@@ -66,7 +66,9 @@ def database_checks(settings):
     from sqlalchemy import create_engine, text
 
     from app.core.observability import queue_metrics
-    engine = create_engine(settings.database_url, hide_parameters=True, pool_pre_ping=True)
+    # Bounded so an unreachable database fails the preflight promptly instead of stalling a supervisor restart.
+    engine = create_engine(settings.database_url, hide_parameters=True, pool_pre_ping=True,
+                           connect_args={"connect_timeout": 10})
     results = []
     try:
         with engine.connect() as connection:

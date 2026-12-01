@@ -8,20 +8,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!--
       Applies the saved theme before first paint so there is no flash. Must stay in sync with src/lib/theme.ts
-      (storage key, values and default). If a Content-Security-Policy is added, allow this script by hash.
+      (storage key, values and default). External script supports script-src self without inline exceptions.
     -->
-    <script>
-      (function () {
-        var root = document.documentElement, theme = "dark";
-        try {
-          var saved = localStorage.getItem("devtrace.ui.theme");
-          if (saved === "light") theme = "light";
-          else if (saved === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) theme = "light";
-        } catch (error) { /* storage unavailable: keep the default */ }
-        root.setAttribute("data-theme", theme);
-        root.style.colorScheme = theme;
-      })();
-    </script>
+    <script src="/theme.js"></script>
+    <!--
+      Fetch the Latin monospace face in parallel with the bundle. Without it, explorer headers wrap differently once
+      the font swaps in and shift the canvas (Lighthouse mobile CLS 0.12-0.14, Phase 10). Same-origin, so CSP is unchanged.
+    -->
+    <link rel="preload" href="/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+
     <title>DevTrace</title>
   </head>
   <body>

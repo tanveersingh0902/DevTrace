@@ -8,6 +8,12 @@ test.describe("signed-in shell and pages", () => {
     await expect(page.getByRole("link", { name: /Atlas platform/ })).toBeVisible();
     await expect(page).toHaveTitle("Projects · DevTrace");
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Projects");
+    // Text must retain contrast during entry, not only after a fade has completed.
+    expect(await page.getByRole("heading", { level: 1 }).evaluate(element => {
+      let opacity = 1;
+      for (let node: Element | null = element; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
+      return opacity;
+    })).toBe(1);
     expect(await axe(page)).toEqual([]);
   });
 

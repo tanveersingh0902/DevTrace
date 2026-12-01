@@ -87,7 +87,7 @@ function RunLifecycle({ project, run, refresh, poll }: {
   return <Card title={"Structural analysis " + runStatus[run.status].toLowerCase()}
     description={"Snapshot " + shortId(run.snapshot_id) + " · analyzer " + safeText(run.analyzer_version, 40)}>
     {active && <p role="status" className="text-body text-highlight-fg">{run.status === "queued" ? "Waiting for a worker to parse the snapshot." :
-      "Parsing JavaScript and TypeScript sources. The graph can be generated once this completes."}</p>}
+      "Parsing supported repository sources. The graph can be generated once this completes."}</p>}
     {active && <Stepper label="Analysis progress" steps={[
       { key: "queued", label: "Waiting for a worker", state: run.status === "queued" ? "current" : "done" },
       { key: "parsing", label: "Parsing sources", state: run.status === "running" ? "current" : "pending" },

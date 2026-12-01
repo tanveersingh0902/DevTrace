@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { m, AnimatePresence } from "motion/react";
 import {
   ChevronDown, Maximize, Minimize, PanelBottom, PanelBottomClose, PanelLeft, PanelLeftClose, PanelRight, PanelRightClose
@@ -6,6 +6,7 @@ import {
 import { Kbd } from "@/components/patterns/Primitives";
 import { ResizableGroup, ResizableHandle, ResizablePanel, usePersistentLayout } from "@/components/ui/resizable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useShell } from "@/app/shell/context";
 import { cn } from "@/lib/cn";
 import { useHotkeys } from "@/lib/hotkeys";
@@ -38,24 +39,21 @@ function PanelFrame({ region, onClose, closeLabel, className }: { region: Region
   </section>;
 }
 
-/** Stacked section for layouts below lg: a disclosure header and inline content. */
-function StackedSection({ region, defaultOpen, id }: { region: Region; defaultOpen: boolean; id: string }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return <section aria-label={region.label ?? region.title} className="rounded-lg border border-border bg-surface-1">
-    <h2 data-slot="panel-title" className="m-0">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
-        className="flex h-11 w-full items-center gap-2 px-3 text-left font-mono text-overline uppercase text-fg-subtle">
-        <span className="flex-1">{region.title}</span><ChevronDown className={cn("size-4 transition-transform duration-base", !open && "-rotate-90")} aria-hidden/>
-      </button>
-    </h2>
-    {open && <div id={id} className="border-t border-border p-3">{region.content}</div>}
-  </section>;
+/** Radix provides focus trapping, Escape dismissal and focus restoration. */
+function MobilePanel({ region }: { region: Region }) {
+  return <Sheet><SheetTrigger asChild>
+    <button type="button" className="min-h-11 rounded-lg border border-border bg-surface-1 px-3 text-small font-medium">{region.title}</button>
+  </SheetTrigger><SheetContent side="bottom" aria-describedby={undefined}
+    className="h-[85dvh] overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <SheetTitle className="pr-12">{region.title}</SheetTitle>
+    <section aria-label={region.label ?? region.title} className="min-h-0 overflow-y-auto">{region.actions}{region.content}</section>
+  </SheetContent></Sheet>;
 }
 
 /**
  * IDE workspace (design-system/patterns/workspaces.md): controls · canvas (+ split analysis panel) · inspector.
  * ≥ lg: resizable, collapsible panels whose sizes persist under `devtrace.ui.explorer.<id>.*` (never in the URL).
- * < lg: canvas first, then collapsible stacked sections. Focus mode hides the app chrome and the side panels.
+ * < lg: canvas first, with modal bottom sheets for controls, inspection and analysis.
  * Single-key shortcuts ([ ] . Z Esc) only fire while focus is inside the canvas region (WCAG 2.1.4).
  */
 export function IdeLayout({ id, left, right, bottom, center, toolbar, status }: {
@@ -99,12 +97,13 @@ export function IdeLayout({ id, left, right, bottom, center, toolbar, status }: 
     {toggles}
   </div>;
 
-  if (!desktop) return <div className="space-y-3" data-layout="stacked">
+  if (!desktop) return <div className="space-y-3" data-layout="sheets">
     {head}
-    <div ref={canvasRegion} className="h-[62vh] min-h-[420px]">{center}</div>
-    <StackedSection id={id + "-controls"} region={left} defaultOpen/>
-    <StackedSection id={id + "-inspector"} region={right} defaultOpen/>
-    {bottom && <StackedSection id={id + "-analysis"} region={bottom} defaultOpen={false}/>}
+    <div className="flex flex-wrap gap-2" aria-label="Explorer panels">
+      <MobilePanel region={left}/><MobilePanel region={right}/>
+      {bottom && <MobilePanel region={bottom}/>}
+    </div>
+    <div ref={canvasRegion} className="h-[62dvh] min-h-[320px]">{center}</div>
   </div>;
 
   return <div className="flex h-full min-h-0 flex-col gap-2" data-layout="panels" data-focus={focus || undefined}>

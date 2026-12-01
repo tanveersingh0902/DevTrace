@@ -1,8 +1,8 @@
 # DevTrace Architecture
 
-**Status** · Phase 5 dependency graph engine and explorer APIs merged through PR #23 (`a0791f0`). Phase 6 merged through PR #25 (`9968c94`). Phase 7 adds static execution flows. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md)
+**Status** · Phase 9 merged; Phase 10 release preparation. [Current gates](docs/PHASE_10_MILESTONES.md)
 
-**Last updated** · 2026-11-29
+**Last updated** · 2026-12-01
 
 ## System boundary
 
@@ -19,12 +19,12 @@ database, or cache until measured requirements justify one.
 flowchart LR
   UI[React / TypeScript] -->|HTTPS JSON| API[FastAPI]
   API --> DB[(PostgreSQL)]
-  API --> W[Analysis worker]
+  W[Durable worker] -->|claim jobs| DB
   W --> TS[Tree-sitter]
   W --> NX[NetworkX]
   W --> DB
-  API --> PA[AI provider adapter]
-  PA --> LLM[OpenAI / Anthropic / Gemini]
+  W --> PA[AI provider adapter]
+  PA --> LLM[OpenAI / loopback Ollama]
 ```
 
 ## Responsibilities

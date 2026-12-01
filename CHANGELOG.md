@@ -2,7 +2,24 @@
 
 This project records notable changes using [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## Unreleased — 0.2.0-rc.1 candidate
+
+### Phase 10 — Project LAUNCH
+
+- Added native Windows/Linux setup, startup, database control and diagnostic commands.
+- Completed AURA F4 mobile modal bottom sheets and run-scoped persistent inspector IDs.
+- Fixed the theme bootstrap being blocked by the documented self-only script CSP.
+- Fixed OpenAI quota exhaustion reported as `type: insufficient_quota` (with a narrower
+  `code`) being retried and shown as a rate limit; it now fails once as
+  `ai_provider_quota_exhausted`.
+- Diagnostics now bound the database connect time, so a supervisor preflight against an
+  unreachable database fails in seconds instead of stalling for minutes.
+- `scripts/dev.sh` also finds the Windows virtual-environment interpreter under Git Bash.
+- Preloaded the Latin JetBrains Mono face, removing the explorer's font-swap layout shift
+  (Lighthouse mobile CLS 0.12–0.14 → 0.034).
+- Updated onboarding, architecture and release acceptance documentation.
+- No API contract or migration change; API `v1` and immutable analyzer versions remain.
+- **Not production ready:** see [measured gates and limitations](docs/PHASE_10_MILESTONES.md).
 
 ### Added
 

@@ -1,3 +1,5 @@
+> Current status correction (2026-12-01): baseline `3812a78` passed hosted CI, CodeQL and Dependabot. This report preserves the original local verification record; use [Phase 10](PHASE_10_MILESTONES.md) for current blockers.
+
 # Phase 9 — Project ATLAS: languages, operations, hardening and production readiness
 
 Status: **9.1–9.9 implemented and verified locally. Not released.** Release blockers are listed in

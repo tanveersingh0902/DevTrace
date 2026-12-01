@@ -1,3 +1,7 @@
+# Current release preparation
+
+[Phase 10 — LAUNCH](PHASE_10_MILESTONES.md) · [Native setup](LOCAL_SETUP.md) · [Draft release notes](RELEASE_NOTES.md)
+
 # DevTrace Documentation
 
 The architecture, database, API, roadmap, and status documents live at the repository root

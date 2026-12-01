@@ -60,12 +60,16 @@ def test_retry_budget():
     assert len(provider._admissions) == 2
 
 
-def test_exhausted_quota_is_not_retried():
+@pytest.mark.parametrize("error", [
+    {"code": "insufficient_quota"},
+    # Observed live in Phase 10: the type carries the class, the code a narrower reason.
+    {"type": "insufficient_quota", "code": "credit_balance_exhausted"},
+])
+def test_exhausted_quota_is_not_retried(error):
     calls = []
     def handler(request):
         calls.append(request)
-        return httpx.Response(429, json={"error": {"code": "insufficient_quota",
-                                                  "message": "private account details"}})
+        return httpx.Response(429, json={"error": {**error, "message": "private account details"}})
     with pytest.raises(ProviderError, match="^ai_provider_quota_exhausted$"):
         call(JSONProvider(settings(), transport=httpx.MockTransport(handler)))
     assert len(calls) == 1

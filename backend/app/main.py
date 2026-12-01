@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from http import HTTPStatus
 from typing import AsyncIterator
 from uuid import uuid4
+from app import __version__
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -65,7 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         database.dispose()
         logger.info("application stopped")
 
-    app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
     app.state.settings = settings
     app.add_middleware(
         CORSMiddleware,

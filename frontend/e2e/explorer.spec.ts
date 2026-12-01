@@ -38,6 +38,10 @@ test.describe("architecture explorer workspace", () => {
     await inspector.locator(".relation-row").first().click();
     await expect(page.getByLabel("Relationship inspector")).toBeVisible();
     await expect(page.getByRole("button", { name: "Open Relationship" })).toBeVisible();
+    await page.reload();
+    await signedIn(page);
+    await expect(page.getByRole("button", { name: "Open Relationship" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open App.tsx" })).toBeVisible();
     await page.getByRole("button", { name: "Open App.tsx" }).click();
     await expect(page).toHaveURL(new RegExp("node=" + nodeId(1)));
   });
