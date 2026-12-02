@@ -10,7 +10,7 @@ from uuid import uuid4
 from sqlalchemy import or_, select, update
 
 from app.ai import models
-from app.ai.grounding import generate
+from app.ai.grounding import RejectedCompletion, generate
 from app.ai.provider import JSONProvider, ProviderError
 from app.ai.retrieval import retrieve
 from app.core.errors import ApplicationError
@@ -114,6 +114,8 @@ class AIWorker:
                     raise ProviderError("ai_cancelled")
             answer, result = task.result()
             self.finish(mid, fence, answer, result)
+        except RejectedCompletion as exc:
+            self.finish(mid, fence, result=exc, code=exc.code)
         except (ApplicationError, ProviderError, WorkerError) as exc:
             code = exc.code if isinstance(exc, ProviderError) else "ai_source_unavailable" if isinstance(exc, WorkerError) else "ai_access_revoked"
             self.finish(mid, fence, code=code)

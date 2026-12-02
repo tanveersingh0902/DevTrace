@@ -15,7 +15,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.ACCEPT_BASE_URL ?? "http://localhost:4174",
     channel: process.env.E2E_CHANNEL ?? "chrome",
-    trace: "retain-on-failure",
+    // Real requests carry session cookies, bearer tokens and registration fields.
+    trace: "off",
     colorScheme: "dark",
     ...devices["Desktop Chrome"],
     viewport: { width: 1440, height: 900 }

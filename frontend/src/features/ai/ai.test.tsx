@@ -231,6 +231,16 @@ describe("AI workspace", () => {
     });
   });
 
+  it("shows reported usage on a rejected completion without rendering an answer", async () => {
+    mocks.history.mockResolvedValue({ id: cid, run_id: run, messages: [
+      message({ status: "failed", answer: null, error_code: "ai_invalid_citations" })
+    ] });
+    mount(`/?view=ai&conversation=${cid}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent("failed evidence validation");
+    expect(screen.getByText(/120 input \/ 40 output tokens/)).toBeInTheDocument();
+    expect(screen.queryByText("Source fact")).not.toBeInTheDocument();
+  });
+
   it("surfaces provider rate limiting as a calm, specific failure", async () => {
     mocks.list.mockResolvedValue({ items: [], next_cursor: null });
     mocks.history.mockResolvedValue({ id: cid, title: "q", run_id: run, created_at: "x",

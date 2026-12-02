@@ -1,8 +1,8 @@
 # DevTrace 0.2.0-rc.1 — draft, unreleased
 
 Python package version: `0.2.0rc1`. This is release-candidate metadata, not a published
-release or a declaration of production readiness. Mandatory gates remain in
-[Phase 10](PHASE_10_MILESTONES.md).
+release or a declaration of production readiness. Current gates are recorded in
+[Phase 11](PHASE_11_MILESTONES.md).
 
 The candidate combines immutable repository intake, versioned JavaScript/TypeScript and
 Python analysis, dependency graphs and static flows, the Obsidian Aurora explorer,
@@ -10,6 +10,12 @@ grounded AI infrastructure, operational diagnostics and native deployment guidan
 Phase 10 adds mobile bottom sheets, persistent inspector IDs, a CSP-compatible theme
 bootstrap and Windows/Linux setup, startup and diagnostics commands. It also fixes
 quota-exhaustion classification for OpenAI and bounds the diagnostics database timeout.
+
+SENTINEL corrects token accounting for completions rejected during citation validation,
+updates the development dependency `ws` to 8.23.1, and adds opt-in live browser acceptance
+for the selected model. On narrow phones, repository rows fit the page and explorer
+view buttons wrap within their toolbar. The existing API, migration head and model selection remain compatible.
+The native regression and live results are recorded in the [Phase 11 report](PHASE_11_MILESTONES.md).
 
 ## Install and upgrade
 
@@ -25,9 +31,11 @@ contracts are retained. Do not blindly downgrade a database containing newer dat
 
 ## Known limitations
 
-- OpenAI live acceptance is blocked: the configured account's credit balance is exhausted
-  (HTTP 429 `insufficient_quota`); no local Ollama model is available. The assistant stays
-  disabled by default. Fixture tests are not proof of live answers.
+- Both Groq models passed the closing connectivity probe. All three Gemini models returned
+  credential rejection and OpenAI returned quota exhaustion. Gemini Lite and Groq produced
+  grounded answers during the run. On the final build, Groq browser acceptance passed
+  in JSON-schema mode. The default JSON-object attempt failed citation validation.
+  Other requests hit provider rate limits. The assistant stays disabled by default.
 - Production proxy/TLS renewal and service supervision require host verification. The
   proxy, CSP and backup/restore were verified on a local production-like host only.
 - Linux native setup has been syntax-checked but not executed on a Linux host.

@@ -1,10 +1,14 @@
 # Development Status
 
+## Phase 11 — SENTINEL, release blocked
+
+Through 2026-12-03, the native Windows stack passed 465 backend tests, 113 frontend unit tests and 28 mocked browser tests. After two mobile layout fixes, all 52 route, viewport and theme checks passed. Real ZIP and GitHub imports reached execution flows. The Groq browser test opened a verified citation and restored the conversation after reload. All four question modes produced source-checked answers across the live runs. Both Groq models passed the closing smoke. Gemini rejected credentials and OpenAI returned quota exhaustion. The candidate corrects usage accounting and display for rejected completions. [Current verification, commands and open gates](docs/PHASE_11_MILESTONES.md).
+
 ## Phase 10 — Project LAUNCH, release gates open
 
 Candidate versions: frontend `0.2.0-rc.1`, Python `0.2.0rc1`. Mobile bottom sheets, persistent inspector IDs, CSP-compatible theme initialization and native Windows/Linux tooling are implemented. Production readiness is **not claimed**. [Current measured results and blockers](docs/PHASE_10_MILESTONES.md) · [Draft release notes](docs/RELEASE_NOTES.md).
 
-Historical sections below retain results at their original dates. Phase 9 baseline CI and CodeQL subsequently passed; current release decisions must use the Phase 10 report.
+Historical sections below retain results at their original dates. Phase 9 baseline CI and CodeQL subsequently passed.
 
 ## Phase 9 — Project ATLAS implemented locally; release blockers open
 
