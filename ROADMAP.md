@@ -12,10 +12,10 @@ The browser workspace supports registration, session restoration and role-aware 
 | 5 · Dependency graph | Merged | PR #23 (`a0791f0`) passed hosted CI. NetworkX multigraph engine, resolver, PostgreSQL persistence, worker jobs and bounded explorer API (`20261202_0008`). [Graph contract](docs/PHASE_5_MILESTONES.md) |
 | 6 · Architecture explorer | Merged | React Flow explorer with run navigation, graph lifecycle, filters, search, bounded traversal, inspectors, metrics and cycles. PR #25 (`9968c94`) passed hosted CI. [Explorer contract and acceptance](docs/PHASE_6_MILESTONES.md) |
 | 7 · Execution flows | Implemented locally | Static calls, routes, bounded traversal and source evidence. [Phase 7 milestones](docs/PHASE_7_MILESTONES.md) |
-| 8 · Grounded AI | 8.1–8.7 implemented; live-provider acceptance pending | Retrieval, validated citations, SSE conversations, workspace, explanation/impact modes and safeguards verified with deterministic test providers. OpenAI smoke returns HTTP 429. [Milestones](docs/PHASE_8_MILESTONES.md) |
+| 8 · Grounded AI | Implemented; live verification partial | Live Gemini and Groq answers, citations, SSE, cancellation and persistence measured. OpenAI quota and repeatability remain open. [Current evidence](docs/PHASE_11_MILESTONES.md) |
 | 9 · Operations and expansion (ATLAS) | Merged; baseline hosted CI passed; production host gates open | Python analysis, performance, reliability, observability, security sweep, deployment guide, CI/CD. Java/Go deferred. [Milestones](docs/PHASE_9_MILESTONES.md) |
-
 | 10 · Release readiness (LAUNCH) | Candidate preparation; mandatory gates open | Mobile sheets, persisted inspector IDs, native tooling, CSP fix and release evidence. [Measured results](docs/PHASE_10_MILESTONES.md) |
+| 11 · Verification and stabilization (SENTINEL) | Release blocked | Native PostgreSQL, Aurora browser workflows, real PRISM probes, dependency audits and restore drills. [Results and remaining work](docs/PHASE_11_MILESTONES.md) |
 
 OS-1 adds the repository's open-source foundation alongside Phase 2. For verification results, see [development status](DEVELOPMENT_STATUS.md). The engineering plan owns the detailed scope and exit criteria. [Development roadmap](DEVELOPMENT_ROADMAP.md) · [Phase 2 milestones](docs/PHASE_2_MILESTONES.md)
 

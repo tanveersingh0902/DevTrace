@@ -91,6 +91,7 @@ def test_metric_series_are_bounded():
           DATABASE_URL="postgresql+psycopg://svc:x@db/devtrace"), "OPENAI_API_KEY"),
 ])
 def test_production_refuses_unsafe_configuration(fields, problem, monkeypatch):
+    monkeypatch.delenv("JWT_SIGNING_SECRET", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with pytest.raises(ValidationError) as exc:
         Settings(_env_file=None, APP_ENV="production", **fields)

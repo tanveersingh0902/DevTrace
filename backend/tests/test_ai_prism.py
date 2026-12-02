@@ -428,7 +428,11 @@ def test_provider_failures_reach_the_reader_and_connection_status(env, hostile_r
         message = env.api.get(item, headers=viewer).json()
         assert (message["status"], message["error_code"], message["answer"]) == ("failed", code, None)
         assert "private" not in json.dumps(message)
-        connection = env.api.get(status_url, headers=viewer).json()["connection"]
+        status = env.api.get(status_url, headers=viewer).json()
+        expected = (901, 61) if code == "ai_invalid_citations" else (None, None)
+        assert (message["usage"]["input_tokens"], message["usage"]["output_tokens"]) == expected
+        assert status["reported_usage"] == dict(input_tokens=expected[0] or 0, output_tokens=expected[1] or 0)
+        connection = status["connection"]
         assert (connection["state"], connection["code"]) == (state, code)
     assert {r.url.host for r in host.requests} == {"generativelanguage.googleapis.com"}
 

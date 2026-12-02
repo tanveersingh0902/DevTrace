@@ -47,7 +47,7 @@ export function RepositoryList({ project }: { project: Project }) {
       !items ? <LoadingState title="Loading repositories"><ListSkeleton/></LoadingState> : !items.length ?
       <EmptyState icon={<FolderGit2 className="size-5" aria-hidden/>} title="No repositories yet" description={manage ? "Register a repository to import its source."
         : "A project owner or administrator can register repositories."}/> :
-      <Stagger as="ul" className="grid gap-2"><>{items.map(repo => <StaggerItem as="li" key={repo.id}>
+      <Stagger as="ul" className="grid grid-cols-1 gap-2"><>{items.map(repo => <StaggerItem as="li" key={repo.id}>
         <Link className="repo-row group flex items-center gap-4 rounded-lg border border-border bg-surface-1 p-4 transition-[border-color,background-color] duration-base
           hover:border-border-strong hover:bg-surface-2" to={base + repo.id}>
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-surface-2 text-fg-muted group-hover:text-fg">

@@ -184,7 +184,7 @@ export default function AIWorkspace({ projectId: p, runId: run, revision }: { pr
         {!!m.answer?.uncertainty.length && <details className="text-small text-fg-muted" open={m.answer.abstained}><summary className="cursor-pointer">Uncertainty & retrieval limits</summary><ul className="mt-2 list-disc space-y-1 pl-5">{m.answer.uncertainty.map((s, i) => <li key={i}>{safeText(s, 1500)}</li>)}</ul></details>}
         {m.status === "failed" && <p role="alert" className="text-small text-danger">{aiFailure(m.error_code)}</p>}
         {m.status === "cancelled" && <p className="text-small text-fg-muted">Generation cancelled. No answer was published.</p>}
-        {m.status === "completed" && <p className="text-caption text-fg-subtle">{safeText(m.provider, 24)} · {safeText(m.model, 120)} · {m.usage.input_tokens ?? 0} input / {m.usage.output_tokens ?? 0} output tokens</p>}
+        {m.usage.input_tokens != null && m.usage.output_tokens != null && <p className="text-caption text-fg-subtle">{safeText(m.provider, 24)} · {safeText(m.model, 120)} · {m.usage.input_tokens} input / {m.usage.output_tokens} output tokens</p>}
       </article>)}
       {pending && <p role="status" aria-live="polite" className="text-small text-highlight-fg">{pending.status === "queued" ? "Waiting for an analysis worker…" : "Reading evidence and validating the answer…"}</p>}
       {streamError && <div role="alert" className="space-y-2 text-small text-warning"><p>{streamError}</p><Button variant="secondary" onClick={() => { setMessages(old => old.map(m => active(m) ? { ...m, answer: null } : m)); setConnection(n => n + 1); }}>Reconnect</Button></div>}

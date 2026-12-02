@@ -1,6 +1,19 @@
-import { axe, expect, explorer, signedIn, test } from "./fixtures";
+import { axe, expect, explorer, pid, signedIn, test } from "./fixtures";
 
 test.describe("mobile layouts", () => {
+  test("repository rows and explorer view controls fit a 390px phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/projects/${pid}/repositories`);
+    await expect(page.getByRole("link", { name: /legacy-tools/ })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+    expect(await width()).toBeLessThanOrEqual(390);
+    await page.goto(explorer);
+    await expect(page.getByRole("navigation", { name: "Explorer view" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await width()).toBeLessThanOrEqual(390);
+  });
+
   test("navigation opens in a sheet and pages reflow without horizontal scrolling", async ({ page }) => {
     await page.goto("/dashboard");
     await signedIn(page);

@@ -17,19 +17,19 @@ async function waitFor<T>(read: () => Promise<T>, done: (value: T) => boolean, l
   for (;;) {
     const value = await read();
     if (done(value)) return value;
-    if (Date.now() > until) throw new Error(`Timed out waiting for ${label}: ${JSON.stringify(value).slice(0, 300)}`);
+    if (Date.now() > until) throw new Error(`Timed out waiting for ${label}`);
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
 }
 
 async function api(request: APIRequestContext) {
   const login = await request.post("/api/v1/auth/login", { headers: csrf, data: { email, password } });
-  expect(login.status(), await login.text()).toBe(200);
+  expect(login.status(), "Acceptance account login").toBe(200);
   const headers = { Authorization: "Bearer " + (await login.json()).access_token };
   const call = async (method: "get" | "post", path: string, options: Record<string, unknown> = {}) => {
     const { headers: extra, ...rest } = options;
     const response = await request[method]("/api/v1" + path, { ...rest, headers: { ...headers, ...(extra as object) } });
-    expect(response.ok(), `${method.toUpperCase()} ${path}: ${response.status()} ${await response.text()}`).toBeTruthy();
+    expect(response.ok(), `${method.toUpperCase()} ${path}: ${response.status()}`).toBeTruthy();
     return response.status() === 204 ? null : response.json();
   };
   return call;
@@ -94,7 +94,25 @@ test("register, import Python + TypeScript, analyse, explore graph, flows and AI
     await expect(page.getByRole("option", { name: route, exact: true }).first()).toBeAttached({ timeout: 30_000 });
 
   await page.getByRole("button", { name: "AI assistant" }).click();
-  await expect(page.getByText("AI answers are unavailable")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: /Ask assistant/ })).toBeDisabled();
+  const model = process.env.ACCEPT_AI_MODEL;
+  if (model) {
+    await page.getByLabel("Model", { exact: true }).selectOption(model);
+    await page.getByLabel("File context (optional)").fill("src/shop/services.py");
+    await page.getByLabel("Question type").selectOption("explain");
+    await page.getByLabel("Your question").fill("Explain checkout using the source lines in this file.");
+    await page.getByRole("button", { name: /Ask assistant/ }).click();
+    const citation = page.getByRole("button", { name: /\.py:\d+–\d+$/ }).first();
+    const failure = page.getByRole("region", { name: "Grounded assistant" }).getByRole("alert");
+    await expect(citation.or(failure).first()).toBeVisible({ timeout: 180_000 });
+    await expect(failure).toHaveCount(0);
+    await citation.click();
+    await expect(page.getByText("Verified source", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(citation).toBeVisible();
+    await expect(page.getByLabel("Model", { exact: true })).toHaveValue(model);
+  } else {
+    await expect(page.getByText("AI answers are unavailable")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: /Ask assistant/ })).toBeDisabled();
+  }
   await noAxeViolations(page);
 });

@@ -206,8 +206,8 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
           {data.source_revision && <><span aria-hidden>·</span><GitCommitHorizontal className="size-3.5" aria-hidden/>commit{" "}
             <span className="font-mono">{safeText(data.source_revision, 40).slice(0, 12)}</span></>}</p>}
       </div>
-      <div className="flex flex-wrap items-end gap-3">
-        {completed && <nav aria-label="Explorer view" className="flex items-center gap-1 rounded-md border border-border bg-surface-1 p-1">
+      <div className="flex min-w-0 max-w-full flex-wrap items-end gap-3">
+        {completed && <nav aria-label="Explorer view" className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border bg-surface-1 p-1">
           {[{ flow: false, label: "Dependencies", icon: Waypoints }, { flow: true, label: "Execution flow", icon: Workflow }].map(item =>
             <button key={item.label} type="button" aria-pressed={!aiView && flowView === item.flow} onClick={() => switchView(item.flow)}
               className={cn("relative flex h-8 items-center gap-2 rounded-sm px-3 text-body-strong transition-colors duration-fast",
