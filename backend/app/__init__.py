@@ -1,3 +1,3 @@
 """DevTrace API package."""
 
-__version__ = "0.2.0rc1"
+__version__ = "0.9.0rc1"

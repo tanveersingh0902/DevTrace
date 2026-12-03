@@ -2,6 +2,10 @@
 
 Release candidate **0.2.0-rc.1** (Python `0.2.0rc1`), API `v1`, migration head `20261205_0011`.
 
+> **Renumbered.** This report records the measurements as taken. The candidate was later renumbered **0.9.0-rc.1**
+> because `v0.8.0` was already published. Artifact names below therefore read `0.2.0-rc.1`. The current results,
+> cleanup report and checklist are in [RELEASE_FINALIZATION.md](RELEASE_FINALIZATION.md).
+
 Built on `42f0b88` (Phase 14, merged as #52) in branch `feature/phase-15-genesis`, on 2026-12-03 and 2026-12-04.
 Test machine: Windows 11 AMD64, PostgreSQL 18.6, Python 3.11.9 and 3.14.2, Node 24.19.0, Chrome (Playwright
 channel), and Lighthouse 12.8.2. Every database was a disposable loopback `*_test` database and was dropped after use.

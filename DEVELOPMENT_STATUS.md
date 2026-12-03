@@ -1,6 +1,21 @@
 # Development Status
 
-## Phase 15 — GENESIS, release candidate 0.2.0-rc.1
+## Release finalization — 0.9.0-rc.1
+
+The candidate was renumbered from the unpublished `0.2.0-rc.1` to `0.9.0-rc.1` (Python `0.9.0rc1`), because
+`v0.8.0` was already published on 2026-11-30. A test now enforces that the version follows the published history.
+The release notes now cover upgrade and rollback from v0.8.0 (migrations `0010` and `0011`). Production gates stay
+**BLOCKED**. Verified locally:
+- Backend: 471 passed as owner (Python 3.11) and 472 as the runtime role (Python 3.14).
+- Frontend: 116/116 unit tests. Browser suite: 29/29.
+- Locks: reproducible and audited.
+- Artifacts: reproducible, verified with `sha256sum -c` after a CRLF fix in `SHA256SUMS`.
+- Clean install: the AI-disabled workflow and the backup/restore drill pass.
+- Groq 20B with strict schema: 17/20 answers cited and 0 validator rejections. 3 returned `ai_invalid_output`, cause still open.
+
+[Verification, cleanup report and checklist](docs/RELEASE_FINALIZATION.md).
+
+## Phase 15 — GENESIS (candidate first numbered 0.2.0-rc.1)
 
 The software is ready as a release candidate. Public production deployment is still **BLOCKED**: there is no Linux host or domain.
 

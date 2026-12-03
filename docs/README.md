@@ -10,7 +10,8 @@ guides and phase reports.
 | Operate it: install, upgrade, rollback, backup and restore, monitoring | [OPERATIONS.md](OPERATIONS.md) |
 | Configure AI providers and models | [AI_PROVIDERS.md](AI_PROVIDERS.md) |
 | Release notes for the current candidate | [RELEASE_NOTES.md](RELEASE_NOTES.md) |
-| Current release readiness, matrix and open gates | [PHASE_15_MILESTONES.md](PHASE_15_MILESTONES.md) |
+| Current release readiness, cleanup report and release checklist | [RELEASE_FINALIZATION.md](RELEASE_FINALIZATION.md) |
+| Phase 15 measurements (locks, artifacts, AI, LCP) | [PHASE_15_MILESTONES.md](PHASE_15_MILESTONES.md) |
 | UI and design system | [ui-ux/](ui-ux/AURA_3_9.md) and [design-system/MASTER.md](../design-system/MASTER.md) |
 
 Earlier `PHASE_*_MILESTONES.md` files are dated records of what each phase measured. Read them as history; the
