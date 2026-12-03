@@ -106,6 +106,10 @@ and additional language extractors one at a time.
 
 Measure native worker scaling, explorer rendering, PostgreSQL traversal and grounded AI. The explorer targets are mobile Lighthouse performance ≥90, LCP ≤2.5 s and accessibility 100. Keep citation validation and provider selection intact. [Local measurements and outstanding work](docs/PHASE_12_MILESTONES.md).
 
+## Phase 13 — FORTRESS
+
+Audit authentication, authorization, intake, AI safeguards, database privileges, recovery and production configuration. Add regression tests for confirmed weaknesses, verify the least-privilege runtime role, measure bounded concurrency, and re-test the Phase 12 slowdown with interleaved pairs. [Findings, verification matrix and readiness checklist](docs/PHASE_13_MILESTONES.md).
+
 ## Deferred by design
 
 Microservices, graph/vector databases, cache clusters, queue brokers, private-repository

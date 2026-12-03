@@ -4,6 +4,13 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ## Unreleased — 0.2.0-rc.1 candidate
 
+### Phase 13 — FORTRESS
+
+- Add a per-account login budget (`LOGIN_ACCOUNT_RATE_LIMIT`, default 20 per window) so rotating client addresses cannot extend password guessing.
+- Forbid metadata names as citations in architecture guidance, reducing rejected architecture answers from 6 to 1 of 12. Citation validation is unchanged.
+- Warm explorer code during session restore on deep links, and stop requesting the runs list twice.
+- Add a worker `MemoryMax`/`TasksMax` backstop, an opt-in least-privilege test mode, a bounded concurrency benchmark and a multi-case AI format evaluation. [Findings and verification](docs/PHASE_13_MILESTONES.md).
+
 ### Phase 12 — VELOCITY
 
 - Split explorer canvas and execution-flow downloads, and move large dependency layouts to a Web Worker.

@@ -44,8 +44,10 @@ function RunSwitcher({ projectId, repositoryId, runId, status }: {
   projectId: string; repositoryId: string; runId: string; status?: string
 }) {
   const navigate = useNavigate();
-  // Reloads when the current run changes status so its label never goes stale.
-  const runs = useRequest("runs:" + repositoryId + ":" + runId + ":" + (status ?? ""), signal => analysis.list(projectId, { repositoryId }, signal));
+  // Reloads when the current run changes status so its label never goes stale. Waiting for the first status
+  // avoids requesting the same list twice on every explorer visit (once unknown, once loaded).
+  const runs = useRequest(status ? "runs:" + repositoryId + ":" + runId + ":" + status : undefined,
+    signal => analysis.list(projectId, { repositoryId }, signal));
   const items = runs.data?.items ?? [];
   const known = items.some(item => item.id === runId);
   return <label className="run-switcher grid gap-1 text-caption text-fg-subtle">Analysis run

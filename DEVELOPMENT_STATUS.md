@@ -1,5 +1,9 @@
 # Development Status
 
+## Phase 13 — FORTRESS, local candidate
+
+The security audit found one medium-severity weakness: login throttling was per client address only. It now also has a per-account budget, with a regression test. Architecture answers no longer cite non-citable metadata (6 → 11 of 12 cited). The explorer avoids a duplicate request and warms its code during session restore (LCP −332 ms). The backend suite passed as the owner (466) and as the documented least-privilege runtime role (467). The restore drill, migration round trip, 29 fixture browser tests, real browser workflow and audits passed. Three interleaved 5,000-file pairs showed the Phase 12 graph and flow slowdown was a measurement artefact. Mobile explorer performance (62) and LCP (4.03 s), host-level proxy and systemd checks, and the OpenAI model retirement on 2027-01-14 remain open. [Findings, benchmarks and readiness checklist](docs/PHASE_13_MILESTONES.md).
+
 ## Phase 12 — VELOCITY, local candidate
 
 The explorer loads the canvas separately and uses a worker for large dependency layouts. Neighborhood queries now scale with traversal depth. The candidate passed 466 native backend tests, 113 frontend tests, 29 fixture browser tests and the real browser workflow, including live Groq 20B acceptance in both response formats (json_object passed 1 of 2 attempts, json_schema 1 of 1). Mobile explorer performance and LCP remain open, as does an unconfirmed graph and flow stage slowdown in the single 5,000-file persisted run. [Benchmark results and acceptance matrix](docs/PHASE_12_MILESTONES.md).

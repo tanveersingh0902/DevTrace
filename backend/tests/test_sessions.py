@@ -5,7 +5,7 @@ from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -58,6 +58,46 @@ def test_credentials_validation_limit(api):
     assert CREDS["password"] not in invalid.text
     limited = api.post(AUTH + "login", headers=CSRF, json=CREDS)
     assert limited.status_code == 429 and int(limited.headers["Retry-After"]) > 0
+
+
+def test_account_budget_holds_across_client_addresses(pg_engine):
+    # Phase 13: the peer-address budget alone let a distributed guesser try one account indefinitely.
+    settings = Settings(_env_file=None, JWT_SIGNING_SECRET=token_urlsafe(48), LOGIN_RATE_LIMIT=1000,
+                        LOGIN_ACCOUNT_RATE_LIMIT=3, CORS_ORIGINS="https://ui.example.org")
+    app = create_app(settings)
+
+    def session_override():
+        with Session(pg_engine, expire_on_commit=False) as db:
+            yield db
+
+    app.dependency_overrides[get_db] = session_override
+    other = dict(CREDS, email="other@example.org")
+
+    def client(number):
+        return TestClient(app, base_url="https://testserver", client=(f"192.0.2.{number}", 40000))
+
+    with client(0) as first:
+        for creds in (CREDS, other):
+            assert first.post(AUTH + "register", json=dict(creds, display_name="Tester")).status_code == 201
+    for number in range(1, 4):
+        with client(number) as guesser:
+            wrong = guesser.post(AUTH + "login", headers=CSRF, json=dict(CREDS, password="wrong-guess"))
+            assert wrong.status_code == 401
+    with client(9) as fresh:
+        # The right password is refused too: the budget is spent before any verification result is revealed.
+        limited = fresh.post(AUTH + "login", headers=CSRF, json=dict(CREDS, email=" PERSON@example.org "))
+        assert limited.status_code == 429 and limited.json()["code"] == "rate_limited"
+        assert 1 <= int(limited.headers["Retry-After"]) <= 900
+        assert fresh.post(AUTH + "login", headers=CSRF, json=other).status_code == 200
+        # Unknown accounts are budgeted the same way, so the limit does not reveal which addresses exist.
+        for _ in range(3):
+            assert fresh.post(AUTH + "login", headers=CSRF,
+                              json=dict(CREDS, email="nobody@example.org")).status_code == 401
+        assert fresh.post(AUTH + "login", headers=CSRF,
+                          json=dict(CREDS, email="nobody@example.org")).status_code == 429
+    with Session(pg_engine) as db:
+        stored = db.execute(text("SELECT key_hash FROM auth_rate_limits WHERE scope = 'login_account'")).scalars().all()
+    assert stored and all("@" not in key and len(key) == 64 for key in stored)
 
 
 def test_login_me_rotate_logout(api, pg_engine, caplog):

@@ -77,6 +77,15 @@ def workspace(pg_engine):
     app.dependency_overrides.clear()
 
 
+@pytest.fixture(autouse=True)
+def _owner_only_migrations(request):
+    # Schema migrations (including downgrades that drop immutability triggers) need the owning role. In
+    # least-privilege mode the runtime role is rightly refused, so tests that migrate directly are skipped.
+    code = request.node.function.__code__
+    if os.getenv("TEST_RUNTIME_DATABASE_URL") and "migration_config" in code.co_varnames[:code.co_argcount]:
+        pytest.skip("Migrations run as the owner role; the runtime role cannot alter the schema.")
+
+
 @pytest.fixture
 def migration_config():
     return Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
@@ -94,18 +103,31 @@ def pg_engine(migration_config):
         pytest.fail("TEST_DATABASE_URL must name a local PostgreSQL database ending in _test.")
     schema = "devtrace_test_" + uuid4().hex
     admin_engine = create_engine(url, hide_parameters=True)
-    engine = create_engine(
-        url, connect_args={"options": f"-csearch_path={schema}"}, hide_parameters=True
-    )
+    options = {"options": f"-csearch_path={schema}"}
+    owner_engine = create_engine(url, connect_args=options, hide_parameters=True)
+    # Optional least-privilege mode: migrate as the owner, then run every test as a runtime role that holds
+    # only the grants documented in docs/DEPLOYMENT.md (schema usage and default table DML).
+    runtime_raw = os.getenv("TEST_RUNTIME_DATABASE_URL")
+    runtime = make_url(runtime_raw) if runtime_raw else None
+    if runtime is not None and (runtime.host != url.host or runtime.database != url.database
+                                or runtime.username == url.username):
+        pytest.fail("TEST_RUNTIME_DATABASE_URL must be another role on the TEST_DATABASE_URL database.")
+    engine = create_engine(runtime, connect_args=options, hide_parameters=True) if runtime else owner_engine
     try:
         with admin_engine.begin() as connection:
             connection.execute(text(f'CREATE SCHEMA "{schema}"'))
-        with engine.begin() as connection:
+            if runtime is not None:
+                role = '"' + runtime.username.replace('"', '""') + '"'
+                connection.execute(text(f'GRANT USAGE ON SCHEMA "{schema}" TO {role}'))
+                connection.execute(text(f'ALTER DEFAULT PRIVILEGES IN SCHEMA "{schema}" '
+                                        f'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {role}'))
+        with owner_engine.begin() as connection:
             migration_config.attributes["connection"] = connection
             command.upgrade(migration_config, "head")
         yield engine
     finally:
         engine.dispose()
+        owner_engine.dispose()
         # Only the random schema created by this fixture is removed; never the public schema.
         with admin_engine.begin() as connection:
             connection.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))

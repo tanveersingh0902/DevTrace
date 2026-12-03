@@ -57,6 +57,11 @@ def send_tokens(request: Request, response: Response, pair: tuple[str, str, date
 @router.post("/login", dependencies=[Depends(require_csrf_header), Depends(limit_login)])
 def login(data: LoginRequest, request: Request, response: Response,
           session: Session = Depends(get_db)) -> AccessResponse:
+    settings = request.app.state.settings
+    # The peer-address budget above runs first. This one is keyed by a digest of the normalized email,
+    # covers unknown addresses identically, and never stores the address itself.
+    enforce_rate_limit(session, client_host="account:" + str(data.email), scope="login_account",
+                       limit=settings.login_account_rate_limit, window_seconds=settings.login_rate_window_seconds)
     pair = authentication.login(session, data, request.app.state.settings, request.state.request_id)
     return send_tokens(request, response, pair)
 
