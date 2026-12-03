@@ -22,7 +22,7 @@ jobs:
       DATABASE_URL: postgresql+psycopg://devtrace_ci@127.0.0.1:5432/devtrace_ci
       TEST_DATABASE_URL: postgresql+psycopg://devtrace_ci@127.0.0.1:5432/devtrace_ci_test
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-python@v6
@@ -79,7 +79,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v6
@@ -120,7 +120,7 @@ jobs:
     env:
       E2E_CHANNEL: chrome
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v6
