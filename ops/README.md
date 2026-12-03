@@ -22,6 +22,9 @@ systemd-analyze verify ops/systemd/devtrace-api.service ops/systemd/devtrace-wor
 After reviewing paths/accounts, copy units to `/etc/systemd/system`, reload the daemon,
 and enable `devtrace-api` and `devtrace-worker@1`. Verify health, queue processing and
 restart after a killed process on a disposable database before enabling public traffic.
+`devtrace-backup.timer` runs `scripts/backup.py` daily. Put the owner-role `PG_BACKUP_URL` in
+`/etc/devtrace/backup.env`, not in the runtime environment file, and wire `OnFailure=` to alerting.
+Procedures: [operations runbook](../docs/OPERATIONS.md).
 The units use one API process for coherent in-memory HTTP metrics. Stop timeouts allow
 the default five-minute job deadline; adjust them if configuring longer job deadlines.
 

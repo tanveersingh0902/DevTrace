@@ -47,11 +47,12 @@ def cookie_options(request: Request) -> dict:
                 httponly=True, secure=True, samesite="strict")
 
 
-def send_tokens(request: Request, response: Response, pair: tuple[str, str, datetime]) -> AccessResponse:
-    access, refresh, expires = pair
+def send_tokens(request: Request, response: Response,
+                issued: tuple[tuple[str, str, datetime], UserResponse]) -> AccessResponse:
+    (access, refresh, expires), user = issued
     response.set_cookie(value=refresh, expires=expires.astimezone(timezone.utc), **cookie_options(request))
     response.headers["Cache-Control"] = "no-store"
-    return AccessResponse(access_token=access)
+    return AccessResponse(access_token=access, user=user)
 
 
 @router.post("/login", dependencies=[Depends(require_csrf_header), Depends(limit_login)])

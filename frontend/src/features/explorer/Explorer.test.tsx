@@ -6,6 +6,7 @@ import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from "
 import { auth, authClient, apiClient } from "../../lib/api-client";
 import { AppRoutes } from "../../app/AppRoutes";
 import { polling } from "../repositories/useJobPolling";
+import { clearPrefetch } from "../../lib/prefetch";
 import { answerConfirm } from "../../test/confirm";
 import type { GraphEdge, GraphNode } from "../../lib/contracts";
 
@@ -134,7 +135,7 @@ beforeEach(async () => {
     status: 200, statusText: "", headers: {}, config });
   await auth.login({ email: user.email, password: "example-test-password" });
 });
-afterEach(async () => { await auth.logout(); vi.restoreAllMocks(); });
+afterEach(async () => { await auth.logout(); clearPrefetch(); vi.restoreAllMocks(); });
 
 describe("analysis workflow", () => {
   it("lists repository runs with the repository filter and submits analysis for a snapshot", async () => {

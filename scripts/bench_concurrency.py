@@ -1,4 +1,4 @@
-"""Bounded concurrent-user and worker benchmark against real API and worker processes (Phase 13).
+"""Bounded concurrent-user and worker benchmark against real API and worker processes (Phase 13, sampled in Phase 14).
 
     python scripts/bench_concurrency.py --database-url postgresql+psycopg://...@127.0.0.1/<empty>_test
 
@@ -104,6 +104,61 @@ class Stack:
                 self.procs.remove(proc)
 
 
+def tree_rss(proc) -> int:
+    try:
+        root = psutil.Process(proc.pid)
+        return sum(p.memory_info().rss for p in [root, *root.children(recursive=True)])
+    except psutil.Error:
+        return 0
+
+
+class Sampler:
+    """Phase 14: peak memory per role, queue depth, connections and buffer-cache hits, sampled every 0.5 s."""
+
+    def __init__(self, engine, roles):
+        self.engine, self.roles, self.stop_flag = engine, roles, threading.Event()
+        self.peak_rss = {name: 0 for name in roles}
+        self.peak_ready = self.peak_running = self.peak_connections = 0
+        self.thread = threading.Thread(target=self.loop, daemon=True)
+
+    def stats(self, db):
+        return db.execute(text("SELECT blks_hit, blks_read, xact_commit FROM pg_stat_database "
+                               "WHERE datname = current_database()")).one()
+
+    def loop(self):
+        with self.engine.connect() as db:
+            while not self.stop_flag.wait(0.5):
+                for name, procs in self.roles.items():
+                    self.peak_rss[name] = max(self.peak_rss[name], sum(tree_rss(p) for p in procs()))
+                ready, running, connections = db.execute(text(
+                    "SELECT (SELECT count(*) FROM jobs WHERE status = 'QUEUED' AND available_at <= now()), "
+                    "(SELECT count(*) FROM jobs WHERE status = 'RUNNING'), "
+                    "(SELECT count(*) FROM pg_stat_activity WHERE datname = current_database())")).one()
+                db.rollback()
+                self.peak_ready, self.peak_running = max(self.peak_ready, ready), max(self.peak_running, running)
+                self.peak_connections = max(self.peak_connections, connections)
+
+    def __enter__(self):
+        with self.engine.connect() as db:
+            self.before, self.started = self.stats(db), time.monotonic()
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stop_flag.set()
+        self.thread.join()
+        with self.engine.connect() as db:
+            after = self.stats(db)
+            size = db.scalar(text("SELECT pg_database_size(current_database())"))
+        hit, read, commits = (a - b for a, b in zip(after, self.before))
+        self.result = {"peak_rss_mib": {k: round(v / 2**20) for k, v in self.peak_rss.items()},
+                       "peak_ready_jobs": self.peak_ready, "peak_running_jobs": self.peak_running,
+                       "peak_db_connections": self.peak_connections,
+                       "db_cache_hit_ratio": round(hit / (hit + read), 4) if hit + read else None,
+                       "db_commits_per_s": round(commits / (time.monotonic() - self.started), 1),
+                       "db_size_mib": round(size / 2**20, 1)}
+
+
 def zip_bytes(files: int, seed: int) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -144,6 +199,7 @@ def pipelines(stack: Stack, client, owner, project, repos, files, workers, label
         assert upload.status_code == 201, upload.text
         items.append({"repo": rid, "upload": upload.json()["upload_id"]})
     procs = [stack.start("app.workers", "--worker-id", f"{label}-w{n}") for n in range(workers)]
+    sampler = Sampler(engine, {"api": lambda: stack.procs[:1], "workers": lambda: procs}).__enter__()
     started = time.monotonic()
     for item in items:
         job = client.post(f"{p}/repositories/{item['repo']}/jobs", headers=h, json={"upload_id": item["upload"]})
@@ -177,6 +233,7 @@ def pipelines(stack: Stack, client, owner, project, repos, files, workers, label
                     raise RuntimeError("graph " + status)
         time.sleep(0.25)
     makespan = time.monotonic() - started
+    sampler.__exit__()
     stack.stop(procs)
     with engine.connect() as db:
         rows = db.execute(text(
@@ -191,7 +248,7 @@ def pipelines(stack: Stack, client, owner, project, repos, files, workers, label
                 "all_succeeded_first_attempt": all(r[1] == "SUCCEEDED" and r[2] == 1 and r[5] == 1 for r in rows),
                 "queue_wait_p50_s": round(statistics.median(waits), 2), "queue_wait_max_s": round(max(waits), 2),
                 "run_s_by_kind": {k: round(statistics.median(r[4] for r in rows if r[0] == k), 2)
-                               for k in sorted({r[0] for r in rows})}}, items
+                               for k in sorted({r[0] for r in rows})}, "resources": sampler.result}, items
 
 
 async def load(base, tokens, targets, concurrency, seconds):
@@ -269,7 +326,9 @@ def main():
                            (run + "/graph/search", {"q": "f1"}), (run + "/graph/nodes", {"limit": 100}),
                            (run + "/summary", {}), (f"/projects/{project}", {})]
             for concurrency in [int(c) for c in args.concurrency.split(",")]:
-                report["api"].append(asyncio.run(load(stack.base, tokens, targets, concurrency, args.seconds)))
+                with Sampler(engine, {"api": lambda: stack.procs[:1]}) as sampled:
+                    result = asyncio.run(load(stack.base, tokens, targets, concurrency, args.seconds))
+                report["api"].append(dict(result, resources=sampled.result))
             # Mixed: eight concurrent readers while two workers drain a fresh batch.
             with httpx.Client(base_url=stack.base, timeout=120) as client:
                 holder = {}

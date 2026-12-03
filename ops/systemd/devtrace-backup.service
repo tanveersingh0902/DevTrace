@@ -1,0 +1,23 @@
+[Unit]
+Description=DevTrace backup (PostgreSQL dump + snapshot mirror)
+After=postgresql.service
+# OnFailure=devtrace-alert@%n.service   # wire to your alerting; a failed backup must page someone
+
+[Service]
+Type=oneshot
+User=devtrace
+Group=devtrace
+WorkingDirectory=/opt/devtrace
+# PG_BACKUP_URL (libpq postgresql:// URI, owner role) lives only here, not in the runtime devtrace.env.
+EnvironmentFile=/etc/devtrace/backup.env
+EnvironmentFile=/etc/devtrace/devtrace.env
+ExecStart=/opt/devtrace/backend/.venv/bin/python scripts/backup.py --dest /var/backups/devtrace --keep 14
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/var/lib/devtrace
+ReadWritePaths=/var/backups/devtrace
+UMask=0077

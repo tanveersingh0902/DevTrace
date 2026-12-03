@@ -1,6 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import type { Credentials, Registration, User } from "./contracts";
 import { errorCode, errorMessage } from "./errors";
+import { clearPrefetch } from "./prefetch";
 
 const options = {
   baseURL: (import.meta.env.VITE_API_BASE_URL ?? window.location.origin) + "/api/v1",
@@ -29,6 +30,8 @@ function publish(state: Snapshot) {
 
 function clear(error = "") {
   epoch++;
+  // Responses prefetched with the previous session's token must never reach the next one.
+  clearPrefetch();
   token = null;
   publish({ pending: false, user: null, error });
 }
@@ -55,6 +58,10 @@ function locked<T>(work: () => Promise<T>): Promise<T> {
   return navigator.locks.request(lockName, work);
 }
 
+// Login and refresh return the signed-in user (Phase 14); older APIs omit it and /auth/me is used instead.
+type Issued = { access_token: string; user?: User | null };
+let refreshedUser: User | null = null;
+
 function refresh(): Promise<string> {
   if (rotating) return rotating;
   const generation = epoch;
@@ -62,8 +69,9 @@ function refresh(): Promise<string> {
     checkMarker();
     if (generation !== epoch || marker?.startsWith("out.")) throw new Error("session_changed");
     try {
-      const { data } = await authClient.post<{ access_token: string }>("/auth/refresh", null, csrf);
+      const { data } = await authClient.post<Issued>("/auth/refresh", null, csrf);
       if (generation !== epoch) throw new Error("session_changed");
+      refreshedUser = data.user ?? null;
       return (token = data.access_token);
     } catch (error) {
       if (generation === epoch) {
@@ -78,8 +86,8 @@ function refresh(): Promise<string> {
   return rotating;
 }
 
-async function identify(access: string, generation: number) {
-  const { data } = await authClient.get<User>("/auth/me", { headers: { Authorization: "Bearer " + access } });
+async function identify(access: string, generation: number, known?: User | null) {
+  const data = known ?? (await authClient.get<User>("/auth/me", { headers: { Authorization: "Bearer " + access } })).data;
   checkMarker();
   if (generation !== epoch) throw new Error("session_changed");
   publish({ pending: false, user: data, error: "" });
@@ -95,7 +103,8 @@ export const auth = {
         marker = localStorage.getItem(markerKey);
         if (!navigator.locks) return clear("Open DevTrace in a secure browser with Web Locks to sign in.");
         if (marker?.startsWith("out.")) return clear();
-        await identify(await refresh(), generation);
+        const access = await refresh();
+        await identify(access, generation, refreshedUser);
       } catch {
         if (generation === epoch) clear("Session unavailable. Sign in again.");
       }
@@ -106,11 +115,11 @@ export const auth = {
   async login(body: Credentials) {
     await locked(async () => {
       checkMarker();
-      const { data } = await authClient.post<{ access_token: string }>("/auth/login", body, csrf);
+      const { data } = await authClient.post<Issued>("/auth/login", body, csrf);
       clear();
       signal("in");
       token = data.access_token;
-      try { await identify(data.access_token, epoch); }
+      try { await identify(data.access_token, epoch, data.user); }
       catch (error) { clear(errorMessage(error)); throw error; }
     });
   },

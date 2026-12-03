@@ -113,9 +113,14 @@ def test_login_me_rotate_logout(api, pg_engine, caplog):
     assert me.status_code == 200
     assert set(me.json()) == {"id", "email", "display_name", "is_active", "created_at", "updated_at"}
     assert me.json()["email"] == CREDS["email"]
+    # Phase 14: login and refresh carry the same user view as /me, and never the refresh token.
+    assert response.json()["user"] == me.json()
+    assert set(response.json()) == {"access_token", "token_type", "user"}
     refreshed = api.post(AUTH + "refresh", headers=CSRF)
     assert refreshed.status_code == 200
+    assert refreshed.json()["user"] == me.json()
     second = api.cookies[COOKIE]
+    assert second not in refreshed.text
     assert second != first and refreshed.json() != response.json()
     with Session(pg_engine) as db:
         tokens = {t.digest: t.used_at for t in db.scalars(select(RefreshToken))}

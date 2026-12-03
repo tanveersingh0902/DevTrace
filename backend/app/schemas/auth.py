@@ -26,11 +26,6 @@ class LoginRequest(EmailRequest):
     password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
 
 
-class AccessResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-
-
 class RegistrationRequest(EmailRequest):
     password: Annotated[SecretStr, Field(min_length=12, max_length=128)]
     display_name: Annotated[str, Field(min_length=1, max_length=100)]
@@ -58,3 +53,10 @@ class UserResponse(BaseModel):
     @classmethod
     def utc_timestamp(cls, value: datetime) -> datetime:
         return value.astimezone(timezone.utc)
+
+
+class AccessResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    # Additive (Phase 14): the signed-in user, so clients can skip a separate GET /auth/me round trip.
+    user: UserResponse | None = None

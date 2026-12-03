@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import re
 
 import pytest
 from pydantic import SecretStr, ValidationError
@@ -207,6 +208,10 @@ def test_access_log_and_metrics_endpoint(env, caplog):  # noqa: F811
     body = response.text
     assert 'devtrace_http_requests_total{method="GET",route="/api/v1/projects/{project_id}/analysis-runs"' in body
     assert "devtrace_job_oldest_ready_seconds" in body and "devtrace_snapshots" in body
+    # Phase 14: capacity gauges, labelled by role so no filesystem path is exposed.
+    assert re.search(r"^devtrace_database_size_bytes [1-9]\d*$", body, re.M)
+    assert re.search(r'^devtrace_storage_free_bytes\{area="snapshots"\} \d+$', body, re.M)
+    assert str(settings.snapshot_storage_root) not in body
     assert TOKEN not in body and "sk-should-not-appear" not in body
 
 

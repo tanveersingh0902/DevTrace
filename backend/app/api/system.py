@@ -36,7 +36,7 @@ def ready(database: Database = Depends(get_database)) -> dict[str, str]:
 @router.get("/metrics", include_in_schema=False)
 def metrics(request: Request, db: Session = Depends(get_db)) -> PlainTextResponse:
     """Prometheus text exposition. Disabled (404) unless METRICS_TOKEN is configured."""
-    from app.core.observability import http_metrics, queue_metrics
+    from app.core.observability import http_metrics, queue_metrics, storage_metrics
 
     token = request.app.state.settings.metrics_token
     supplied = request.headers.get("authorization", "")
@@ -46,6 +46,6 @@ def metrics(request: Request, db: Session = Depends(get_db)) -> PlainTextRespons
     if not hmac.compare_digest(supplied.encode(), expected.encode()):
         raise ApplicationError(401, "metrics_unauthorized", "Metrics require the operator token.",
                                headers={"WWW-Authenticate": "Bearer"})
-    lines = http_metrics.render() + queue_metrics(db)
+    lines = http_metrics.render() + queue_metrics(db) + storage_metrics(request.app.state.settings, db)
     return PlainTextResponse("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4",
                              headers={"Cache-Control": "no-store"})
