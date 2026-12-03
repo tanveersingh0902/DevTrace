@@ -103,7 +103,7 @@ jobs:
         run: npm run test -- --run
       - name: Build for production
         run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: frontend-dist
           path: frontend/dist
@@ -140,7 +140,7 @@ jobs:
       - name: Desktop and mobile regression suite against the fixture API
         run: npm run test:e2e
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: .local/playwright
