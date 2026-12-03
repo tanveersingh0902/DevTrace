@@ -2,6 +2,7 @@
 
 Current acceptance evidence and unresolved host gates: [Phase 10](PHASE_10_MILESTONES.md).
 Developer installation: [Windows/Linux native setup](LOCAL_SETUP.md).
+Install, upgrade, rollback, backup/restore and troubleshooting procedures: [operations runbook](OPERATIONS.md) (Phase 14).
 
 Audience: operators deploying DevTrace on one Linux or Windows host. Phase 9.7.
 Verified on this repository's Windows development machine: environment validation
@@ -38,8 +39,8 @@ loopback-only. Imported repository code is parsed, never executed, by any proces
 ```bash
 # Backend
 # Run from a checkout at /opt/devtrace (Windows: C:\DevTrace); migrations live in backend/alembic.
-python -m venv /opt/devtrace/venv
-/opt/devtrace/venv/bin/pip install -e ./backend     # editable: app code and alembic.ini stay together
+python -m venv backend/.venv                       # the path the systemd units use
+backend/.venv/bin/pip install -e ./backend          # editable: app code and alembic.ini stay together
 # Frontend (same origin: leave VITE_API_BASE_URL unset)
 cd frontend && npm ci && npm run build               # output: frontend/dist
 ```
@@ -96,7 +97,7 @@ DATABASE_URL=postgresql+psycopg://devtrace_owner:...@127.0.0.1/devtrace \
   python -m alembic -c backend/alembic.ini upgrade head
 ```
 
-The Phase 10 local acceptance stack exercises a separate runtime role and verifies it cannot disable immutability triggers. The main automated test suite still uses a disposable owning role. For an existing installation, also grant SELECT, INSERT, UPDATE, DELETE on existing tables and USAGE, SELECT on existing sequences; default privileges apply only to future objects.
+The Phase 10 local acceptance stack exercises a separate runtime role and verifies it cannot disable immutability triggers. Since Phase 13 the full backend suite also runs as a least-privilege runtime role (`TEST_RUNTIME_DATABASE_URL`). For an existing installation, also grant SELECT, INSERT, UPDATE, DELETE on existing tables and USAGE, SELECT on existing sequences; default privileges apply only to future objects.
 
 ## 5. Processes
 
@@ -202,15 +203,21 @@ outside `localhost`.
 * Logs: one JSON object per line on stderr with `request_id` (also returned as `X-Request-ID`), and
   `job_id`/`worker_id` inside workers. Access logs record method, **route template**, status and
   duration only: never query strings, raw paths (which can contain repository file names), bodies or tokens.
-* Health: `GET /health` (liveness), `GET /ready` (database reachable).
+* Health: `GET /health` (liveness), `GET /ready` (database reachable). Both, like `/metrics`, are served at the
+  API root on `127.0.0.1:8000` and are not proxied by the Caddyfile above (it forwards `/api/*` only).
 * Metrics: `GET /metrics` with `Authorization: Bearer $METRICS_TOKEN` (404 when unset). It exposes HTTP
   counts and latency per route template, jobs by kind and status, the oldest claimable job age,
   expired leases, AI messages by status and the snapshot count. HTTP series are in-memory **per API
   process**: with `--workers N` each scrape sees one process (use one API worker per port if you need
   exact HTTP totals). Queue gauges come from PostgreSQL and are global. Alert when
   `devtrace_job_oldest_ready_seconds > 600` (no worker running) or `devtrace_job_expired_leases > 0` persists.
+  Phase 14 adds `devtrace_storage_free_bytes` / `devtrace_storage_total_bytes` (labelled `area="snapshots"` or
+  `"acquisition"`, never by path) and `devtrace_database_size_bytes`; alert below 10 % free.
 
 ## 8. Backup and restore
+
+Scheduled: `scripts/backup.py` via `ops/systemd/devtrace-backup.timer` (daily, 14 kept, checksummed manifest,
+incremental snapshot mirror). See [OPERATIONS.md](OPERATIONS.md) section 6. The manual equivalent:
 
 State lives in two places that must be backed up **together**: PostgreSQL and `SNAPSHOT_STORAGE_ROOT`.
 Snapshots are immutable and content-addressed by manifest digest, so copying storage after the

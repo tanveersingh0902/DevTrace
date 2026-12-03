@@ -89,3 +89,29 @@ def queue_metrics(db: Session) -> list[str]:
 
 
 http_metrics = HttpMetrics()
+
+
+def storage_metrics(settings, db: Session) -> list[str]:
+    """Phase 14: capacity gauges for alerting. Volumes are labelled by role, never by filesystem path."""
+    import shutil
+    from pathlib import Path
+
+    from sqlalchemy import text
+
+    lines = ["# HELP devtrace_storage_free_bytes Free bytes on the volume holding each storage area.",
+             "# TYPE devtrace_storage_free_bytes gauge"]
+    totals = ["# HELP devtrace_storage_total_bytes Size of the volume holding each storage area.",
+              "# TYPE devtrace_storage_total_bytes gauge"]
+    for area, root in (("snapshots", settings.snapshot_storage_root), ("acquisition", settings.acquisition_temp_dir)):
+        root = Path(root).absolute()
+        while not root.exists() and root != root.parent:
+            root = root.parent  # not created yet: the volume it will live on is what fills up
+        try:
+            usage = shutil.disk_usage(root)
+        except OSError:
+            continue  # unreadable: diagnostics reports it, and the missing series is itself alertable
+        lines.append(f'devtrace_storage_free_bytes{{area="{area}"}} {usage.free}')
+        totals.append(f'devtrace_storage_total_bytes{{area="{area}"}} {usage.total}')
+    size = db.scalar(text("SELECT pg_database_size(current_database())"))
+    return lines + totals + ["# HELP devtrace_database_size_bytes Size of the application database.",
+                             "# TYPE devtrace_database_size_bytes gauge", f"devtrace_database_size_bytes {size}"]

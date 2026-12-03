@@ -41,6 +41,18 @@ it("restores once, checks the user, and keeps credentials out of persistent stor
   expect(JSON.stringify(localStorage) + JSON.stringify(sessionStorage)).not.toContain(first);
 });
 
+it("uses the user returned with the refreshed token instead of a separate /auth/me request", async () => {
+  const { auth, authClient } = await setup();
+  const calls: string[] = [];
+  authClient.defaults.adapter = async config => {
+    calls.push(config.url!);
+    return { data: { access_token: first, user: who }, headers: {}, status: 200, statusText: "OK", config };
+  };
+  await auth.initialize();
+  expect(calls).toEqual(["/auth/refresh"]);
+  expect(auth.snapshot()).toMatchObject({ pending: false, user: who, error: "" });
+});
+
 it("serializes parallel 401 responses and retries each protected request once", async () => {
   const { auth, apiClient, calls } = await setup();
   await auth.initialize();

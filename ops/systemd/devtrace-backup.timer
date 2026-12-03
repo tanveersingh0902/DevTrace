@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily DevTrace backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=15m
+# Runs at next boot if the host was off at the scheduled time.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

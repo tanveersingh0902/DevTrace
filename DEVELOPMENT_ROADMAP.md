@@ -110,6 +110,10 @@ Measure native worker scaling, explorer rendering, PostgreSQL traversal and grou
 
 Audit authentication, authorization, intake, AI safeguards, database privileges, recovery and production configuration. Add regression tests for confirmed weaknesses, verify the least-privilege runtime role, measure bounded concurrency, and re-test the Phase 12 slowdown with interleaved pairs. [Findings, verification matrix and readiness checklist](docs/PHASE_13_MILESTONES.md).
 
+## Phase 14 — ORBIT
+
+Production deployment and operational readiness: native Linux install, systemd, Caddy/TLS, monitoring, scheduled backup and verified recovery, bounded capacity, a shorter explorer critical path, per-model AI verification and written deployment, upgrade and rollback procedures. Host-level items are reported BLOCKED where no Linux host or domain exists. [Matrix and readiness checklist](docs/PHASE_14_MILESTONES.md) · [Operations runbook](docs/OPERATIONS.md).
+
 ## Deferred by design
 
 Microservices, graph/vector databases, cache clusters, queue brokers, private-repository

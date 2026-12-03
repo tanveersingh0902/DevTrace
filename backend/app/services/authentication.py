@@ -9,7 +9,7 @@ from app.models import RefreshSession, RefreshToken, User
 from app.repositories.audit_events import record_auth_event
 from app.repositories.sessions import lock_family
 from app.repositories.users import find_by_email
-from app.schemas.auth import LoginRequest
+from app.schemas.auth import LoginRequest, UserResponse
 
 # Unknown email performs the same Argon2id verification as a known account.
 _DUMMY_HASH = hash_password(new_refresh())
@@ -35,7 +35,7 @@ def login(db: Session, data: LoginRequest, settings: Settings, request_id: str):
             db.flush()
             pair = issue_pair(db, family, settings, now)
             record_auth_event(db, "auth.login", request_id, family)
-            return pair
+            return pair, UserResponse.model_validate(user)
         record_auth_event(db, "auth.login_failed", request_id)
     raise unauthorized()
 
@@ -50,11 +50,11 @@ def rotate(db: Session, raw: str, settings: Settings, request_id: str):
                 if token.used_at is not None:
                     family.revoked_at = now
                     record_auth_event(db, "auth.refresh_reuse", request_id, family)
-                elif db.get(User, family.user_id).is_active:
+                elif (user := db.get(User, family.user_id)).is_active:
                     token.used_at = now
                     pair = issue_pair(db, family, settings, now)
                     record_auth_event(db, "auth.refresh", request_id, family)
-                    return pair
+                    return pair, UserResponse.model_validate(user)
     # Raising inside the transaction would roll back a replay revocation.
     raise unauthorized()
 

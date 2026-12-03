@@ -1,5 +1,9 @@
 # Development Status
 
+## Phase 14 — ORBIT, local candidate
+
+Operations tooling is in place: a scheduled, checksummed backup with a verified restore (23 tables / 299 rows identical, `reconcile --verify` clean), storage and database size metrics, and a runbook for install, upgrade, rollback and recovery. Session restore makes one request fewer, and the explorer prefetches its run data. Lighthouse LCP is unchanged (4.16 s) because the entry bundle is CPU-bound, so that target remains FAIL. Groq GPT-OSS 20B (10/10 cited) and 120B passed real-browser acceptance. OpenAI and Gemini are disabled. Every Linux, systemd, domain and TLS item is **BLOCKED**: no Linux host or domain was available. [Matrix, checklist and priorities](docs/PHASE_14_MILESTONES.md).
+
 ## Phase 13 — FORTRESS, local candidate
 
 The security audit found one medium-severity weakness: login throttling was per client address only. It now also has a per-account budget, with a regression test. Architecture answers no longer cite non-citable metadata (6 → 11 of 12 cited). The explorer avoids a duplicate request and warms its code during session restore (LCP −332 ms). The backend suite passed as the owner (466) and as the documented least-privilege runtime role (467). The restore drill, migration round trip, 29 fixture browser tests, real browser workflow and audits passed. Three interleaved 5,000-file pairs showed the Phase 12 graph and flow slowdown was a measurement artefact. Mobile explorer performance (62) and LCP (4.03 s), host-level proxy and systemd checks, and the OpenAI model retirement on 2027-01-14 remain open. [Findings, benchmarks and readiness checklist](docs/PHASE_13_MILESTONES.md).

@@ -106,6 +106,9 @@ def rejection_reason(content, context):
         return "inconsistent_abstention"
     if any(not isinstance(claim, dict) or set(claim) != {"kind", "text", "citations"} for claim in data["claims"]):
         return "claim_shape"
+    witnesses = {e["id"] for e in context.evidence if e.get("relationship")}
+    if any(not set(claim["citations"]) & witnesses for claim in data["claims"]):
+        return "claim_without_relationship_witness"  # rejected only in impact mode
     return "other"
 
 

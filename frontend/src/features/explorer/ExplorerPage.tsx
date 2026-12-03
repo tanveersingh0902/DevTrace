@@ -21,6 +21,7 @@ import {
   canAnalyze, canRetryRun, explorerPath, graphStage, isActiveStatus, jobFailure, runStatus, safeText, shortId, when
 } from "./labels";
 import { usePolling } from "./usePolling";
+import { first, prefetch } from "../../lib/prefetch";
 import { useRequest } from "./useRequest";
 const FlowWorkspace = lazy(() => import("./FlowWorkspace").then(module => ({ default: module.FlowWorkspace })));
 import { Workspace } from "./Workspace";
@@ -120,7 +121,8 @@ function RunLifecycle({ project, run, refresh, poll }: {
 function GraphLifecycle({ project, run }: { project: Project; run: AnalysisRun }) {
   const p = project.id;
   const [revision, setRevision] = useState(0);
-  const summary = useRequest("explorer-summary:" + run.id + ":" + revision, signal => graph.runSummary(p, run.id, signal));
+  const summary = useRequest("explorer-summary:" + run.id + ":" + revision,
+    signal => first("summary:" + p + ":" + run.id, () => graph.runSummary(p, run.id, signal)));
   const state: RunExplorerSummary["graph_status"] | undefined = summary.data?.graph_status;
   const active = !!state && isActiveStatus(state);
   const status = usePolling<GraphStatus>(active ? "graph:" + run.id + ":" + revision : undefined,
@@ -170,6 +172,15 @@ function GraphLifecycle({ project, run }: { project: Project; run: AnalysisRun }
   </Card>;
 }
 
+/** Deep links: request the run and its graph summary while the project itself is still loading. */
+export function prefetchRun(projectId: string, runId: string) {
+  const run = prefetch("run:" + projectId + ":" + runId, () => analysis.get(projectId, runId));
+  // Only a run already completed has a graph summary worth reusing; one fetched while the run was still
+  // active would be stale by the time the graph view mounts.
+  prefetch("summary:" + projectId + ":" + runId, () => run.then(response =>
+    response?.data.status === "completed" ? graph.runSummary(projectId, runId) : undefined));
+}
+
 export function ExplorerPage({ project, repositoryId, runId }: { project: Project; repositoryId: string; runId: string }) {
   const p = project.id;
   const [query, setQuery] = useSearchParams();
@@ -177,7 +188,8 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
   const aiView = query.get("view") === "ai";
   const repository = useResource(useCallback(() => repositories.get(p, repositoryId), [p, repositoryId]));
   const [revision, setRevision] = useState(0);
-  const run = usePolling<AnalysisRun>(runId + ":" + revision, signal => analysis.get(p, runId, signal),
+  const run = usePolling<AnalysisRun>(runId + ":" + revision,
+    signal => first("run:" + p + ":" + runId, () => analysis.get(p, runId, signal)),
     data => isActiveStatus(data.status));
   const data = run.data;
   const base = "/projects/" + p + "/repositories/" + repositoryId;

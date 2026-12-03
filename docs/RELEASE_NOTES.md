@@ -2,7 +2,11 @@
 
 Python package version: `0.2.0rc1`. This is release-candidate metadata, not a published
 release or a declaration of production readiness. Current gates are recorded in
-[Phase 13](PHASE_13_MILESTONES.md).
+[Phase 14](PHASE_14_MILESTONES.md).
+
+ORBIT adds a `user` field to the login and refresh responses (additive), storage and database size metrics, and a scheduled backup script with a systemd timer. Install, upgrade, rollback and restore procedures are in [OPERATIONS.md](OPERATIONS.md). The recommended AI configuration enables only Groq GPT-OSS 20B (default) and 120B, both verified in a real browser. OpenAI and Gemini stay disabled until they pass the same checks. There are no migrations (head `20261205_0011`), so rolling back to Phase 13 is a code-only switch. Linux host, systemd, TLS and certificate checks have not been executed. Explorer mobile performance and LCP targets remain unmet.
+
+Phase 13: [FORTRESS](PHASE_13_MILESTONES.md).
 
 FORTRESS adds a per-account login budget (`LOGIN_ACCOUNT_RATE_LIMIT`, default 20 attempts per 900 s). Once an account's budget is spent, logins for it, including with the correct password, receive 429 until the window ends. It verifies the documented least-privilege database role against the full test suite and records a backup and restore drill. Operators using OpenAI must add a registry entry before `gpt-4o-mini` shuts down on 2027-01-14. JSON-object remains the default response format. Explorer mobile performance and LCP targets remain unmet.
 

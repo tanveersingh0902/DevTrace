@@ -18,6 +18,7 @@ The browser workspace supports registration, session restoration and role-aware 
 | 11 · Verification and stabilization (SENTINEL) | Release blocked | Native PostgreSQL, Aurora browser workflows, real PRISM probes, dependency audits and restore drills. [Results and remaining work](docs/PHASE_11_MILESTONES.md) |
 | 12 · VELOCITY | Implemented locally, performance gates open | Explorer loading and layout, bounded PostgreSQL traversal and PRISM request efficiency. [Benchmarks and remaining gates](docs/PHASE_12_MILESTONES.md) |
 | 13 · FORTRESS | Implemented locally; release blocked | Security audit and fixes, least-privilege role verification, restore drill, concurrency and AI format evaluation. [Findings and readiness checklist](docs/PHASE_13_MILESTONES.md) |
+| 14 · ORBIT | Implemented locally; host gates blocked | Scheduled backup and verified restore, storage metrics, operations runbook, shorter session restore, per-model AI acceptance. Linux, systemd and TLS are blocked without a host. [Matrix](docs/PHASE_14_MILESTONES.md) |
 
 OS-1 adds the repository's open-source foundation alongside Phase 2. For verification results, see [development status](DEVELOPMENT_STATUS.md). The engineering plan owns the detailed scope and exit criteria. [Development roadmap](DEVELOPMENT_ROADMAP.md) · [Phase 2 milestones](docs/PHASE_2_MILESTONES.md)
 

@@ -73,7 +73,10 @@ test("register, import Python + TypeScript, analyse, explore graph, flows and AI
 
   // The browser starts graph generation through the real UI.
   await page.goto(`/projects/${project.id}/repositories/${repo.id}/runs/${run.id}`);
+  // Wait for the browser's own submission before polling: the status route is 404 until the build is queued.
+  const queued = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith(`/analysis-runs/${run.id}/graph`));
   await page.getByRole("button", { name: /Generate (dependency )?graph/ }).click();
+  expect((await queued).ok(), "graph submission").toBeTruthy();
   await waitFor(() => call("get", `${base}/analysis-runs/${run.id}/graph/status`), g => ["completed", "failed"].includes(g.status), "graph");
   const summary = await call("get", `${base}/analysis-runs/${run.id}/graph/summary`);
   expect(summary.version).toBe("depgraph-2");

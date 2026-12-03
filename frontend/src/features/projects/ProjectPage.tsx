@@ -132,8 +132,10 @@ function SettingsTab({ project, saved }: { project: Project; saved: () => void }
 
 export function ProjectPage({ id, tab, repositoryId, runId }: { id: string; tab: string; repositoryId?: string; runId?: string }) {
   useEffect(() => {
-    if (repositoryId && runId) void loadExplorer().catch(() => { /* Route loader reports failures on navigation. */ });
-  }, [repositoryId, runId]);
+    // The explorer chunk is usually warm already; the run and summary then load alongside the project.
+    if (repositoryId && runId) void loadExplorer().then(module => module.prefetchRun(id, runId))
+      .catch(() => { /* Route loader reports failures on navigation. */ });
+  }, [id, repositoryId, runId]);
   const project = useResource(useCallback(() => projects.get(id), [id]));
   const [notice, setNotice] = useState("");
   const location = useLocation();

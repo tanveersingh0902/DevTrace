@@ -94,9 +94,9 @@ let mode = defaults;
 
 export function api(path, query) {
   const page = items => ({ items, next_cursor: null });
-  if (path === "/auth/refresh") return mode.signedIn ? [200, { access_token: "fixture" }] : [401, { code: "unauthorized" }];
+  if (path === "/auth/refresh") return mode.signedIn ? [200, { access_token: "fixture", token_type: "bearer", user }] : [401, { code: "unauthorized" }];
   if (path === "/auth/me") return [200, user];
-  if (path.startsWith("/auth/")) return [200, { access_token: "fixture" }];
+  if (path.startsWith("/auth/")) return [200, { access_token: "fixture", token_type: "bearer", user }];
   if (path === "/projects") return [200, page(mode.emptyProjects ? [] : projects)];
   const base = "/projects/" + pid, runBase = base + "/analysis-runs/" + run;
   if (path === base) return [200, projects[0]];

@@ -4,6 +4,14 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ## Unreleased — 0.2.0-rc.1 candidate
 
+### Phase 14 — ORBIT
+
+- `POST /auth/login` and `/auth/refresh` also return the signed-in `user` (additive). Session restore no longer needs a separate `/auth/me` request, and falls back to it against older servers.
+- The project page prefetches the explorer's run and graph summary while the explorer code loads. Each prefetch is used once, expires after 5 s and is cleared on sign-out.
+- Add `devtrace_storage_free_bytes`, `devtrace_storage_total_bytes` and `devtrace_database_size_bytes` metrics.
+- Add a scheduled backup (`scripts/backup.py`, `ops/systemd/devtrace-backup.timer`) with a checksummed manifest, incremental snapshot mirror and retention, and an [operations runbook](docs/OPERATIONS.md) for install, upgrade, rollback, restore and troubleshooting.
+- Production AI is limited to the verified Groq GPT-OSS models. OpenAI (quota exhausted) and Gemini (no key) are disabled in the recommended configuration. [Matrix and evidence](docs/PHASE_14_MILESTONES.md).
+
 ### Phase 13 — FORTRESS
 
 - Add a per-account login budget (`LOGIN_ACCOUNT_RATE_LIMIT`, default 20 per window) so rotating client addresses cannot extend password guessing.
