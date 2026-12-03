@@ -2,7 +2,9 @@
 
 Python package version: `0.2.0rc1`. This is release-candidate metadata, not a published
 release or a declaration of production readiness. Current gates are recorded in
-[Phase 11](PHASE_11_MILESTONES.md).
+[Phase 12](PHASE_12_MILESTONES.md).
+
+VELOCITY reduces the explorer’s initial route bundle, schedules large dependency layouts off the main thread and batches bounded graph and AI retrieval queries. PRISM accepts HTTP-date retry hints and sends more compact evidence. JSON-object remains the default. The benchmark report records the mobile performance targets still open.
 
 The candidate combines immutable repository intake, versioned JavaScript/TypeScript and
 Python analysis, dependency graphs and static flows, the Obsidian Aurora explorer,

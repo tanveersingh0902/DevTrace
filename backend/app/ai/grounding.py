@@ -119,7 +119,8 @@ async def generate(provider, context, question, mode, model=None):
         return dict(abstained=True, claims=[], uncertainty=["No sufficient verified source evidence was retrieved."]
                     + context.limitations, context=context.metadata), None
     request = json.dumps(dict(question=redact(question), mode=mode,
-                              repository_data=json.loads(context.serialize())), ensure_ascii=True)
+                              repository_data=dict(evidence=context.evidence, metadata=context.metadata,
+                                                   limitations=context.limitations)), separators=(",", ":"), ensure_ascii=True)
     result = await provider.complete(instruction=INSTRUCTION + "\n" + GUIDANCE[mode], context=request,
                                      schema=ANSWER_SCHEMA, **({"model": model} if model is not None else {}))
     if model is not None and (result.provider, result.model) != (model.provider, model.id):

@@ -4,6 +4,11 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ## Unreleased — 0.2.0-rc.1 candidate
 
+### Phase 12 — VELOCITY
+
+- Split explorer canvas and execution-flow downloads, and move large dependency layouts to a Web Worker.
+- Batch graph neighborhood and AI evidence lookups, reduce prompt bytes and honor dated provider retry hints. [Measurements and gates](docs/PHASE_12_MILESTONES.md).
+
 ### Project PRISM — Multi-provider AI and model registry
 
 - Added Google Gemini (`generateContent`; key sent in a header) and Groq

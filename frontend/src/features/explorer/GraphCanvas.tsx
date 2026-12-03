@@ -70,7 +70,28 @@ function Canvas({ nodes, edges, selectedNode, selectedEdge, center, cycle, onSel
 
   // Layout depends only on topology. Selection, highlighting and cycle changes reuse these positions.
   const key = useMemo(() => topologyKey(nodes, edges, direction), [nodes, edges, direction]);
-  const layout = useMemo(() => layoutGraph(nodes, edges, direction), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const input = useMemo(() => ({
+    nodes: nodes.map(({ id }) => ({ id })), edges: edges.map(({ source, target }) => ({ source, target })), direction
+  }), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const background = input.nodes.length >= 200 && typeof Worker !== "undefined";
+  const immediate = useMemo(() => background ? undefined : layoutGraph(input.nodes, input.edges, input.direction), [input, background]);
+  const [placed, setPlaced] = useState<{ input: typeof input; positions: Map<string, Position> }>();
+  useEffect(() => {
+    if (!background) return;
+    let worker: Worker | undefined;
+    const fallback = () => {
+      worker?.terminate();
+      setPlaced({ input, positions: layoutGraph(input.nodes, input.edges, input.direction) });
+    };
+    try {
+      worker = new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = event => setPlaced({ input, positions: event.data });
+      worker.onerror = fallback;
+      worker.postMessage(input);
+    } catch { fallback(); }
+    return () => worker?.terminate();
+  }, [background, input]);
+  const layout = immediate ?? (placed?.input === input ? placed.positions : undefined);
   const parallel = useMemo(() => parallelIndex(edges), [edges]);
   const overrides = dragged?.key === key ? dragged.positions : undefined;
   const nodeById = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes]);
@@ -91,7 +112,7 @@ function Canvas({ nodes, edges, selectedNode, selectedEdge, center, cycle, onSel
   const focusing = neighborhood.nodes.size > 0;
 
   const flowNodes = useMemo<FlowNode[]>(() => nodes.map(node => ({
-    id: node.id, type: "graph", position: overrides?.get(node.id) ?? layout.get(node.id) ?? { x: 0, y: 0 },
+    id: node.id, type: "graph", position: overrides?.get(node.id) ?? layout?.get(node.id) ?? { x: 0, y: 0 },
     selected: node.id === selectedNode,
     ariaLabel: nodeKindLabel[node.kind] + " " + safeText(node.label, 120),
     data: { node, center: node.id === center, cycle: !!cycle?.nodes.has(node.id), vertical: direction === "TB",
@@ -118,14 +139,14 @@ function Canvas({ nodes, edges, selectedNode, selectedEdge, center, cycle, onSel
   useEffect(() => {
     const handle = requestAnimationFrame(fit);
     return () => cancelAnimationFrame(handle);
-  }, [key, fit]);
+  }, [layout, fit]);
 
   // Bring a node chosen outside the canvas (search, tree, inspector) into view.
   useEffect(() => {
     if (!selectedNode) return;
-    const position = overrides?.get(selectedNode) ?? layout.get(selectedNode);
+    const position = overrides?.get(selectedNode) ?? layout?.get(selectedNode);
     if (position) void flow.setCenter(position.x + 115, position.y + 32, { zoom: Math.max(flow.getZoom(), 0.9), duration: duration(250) });
-  }, [selectedNode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedNode, layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onNodesChange = useCallback((changes: NodeChange<FlowNode>[]) => {
     for (const change of changes) {
@@ -179,6 +200,7 @@ function Canvas({ nodes, edges, selectedNode, selectedEdge, center, cycle, onSel
     { id: "fullscreen", group: "Graph", label: fullscreen ? "Exit fullscreen" : "Enter fullscreen", icon: Maximize2, shortcut: ["Shift", "F"], run: toggleFullscreen }
   ]);
 
+  if (!layout) return <div className="graph-frame grid h-full place-items-center" role="status">Arranging graph…</div>;
   const target = menu;
   // Focusable so a click on the canvas moves focus here and the canvas shortcuts apply (they never fire elsewhere).
   return <div ref={frame} tabIndex={0} role="group" aria-label="Graph canvas. Press question mark for shortcuts." className={cn("graph-frame h-full", fullscreen && "graph-frame-fullscreen")}>

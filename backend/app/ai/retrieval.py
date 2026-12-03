@@ -158,11 +158,16 @@ def retrieve(projects, settings, project_id, run_id, question, selection, mode="
             if len(edges) > 40 - len(relations):
                 limits.append("Relationship retrieval truncated.")
             next_ids = set()
-            for edge in edges[:40 - len(relations)]:
+            edges = edges[:40 - len(relations)]
+            source_paths = {}
+            if edges and not is_flow:
+                source_paths = dict(db.execute(select(GraphNode.stable_id, GraphNode.path).where(
+                    GraphNode.graph_id == header.id, GraphNode.stable_id.in_({edge.source_id for edge in edges})
+                )).all())
+            for edge in edges:
                 source, target = (edge.source, edge.target) if is_flow else (edge.source_id, edge.target_id)
-                node = db.get(node_cls, (header.id, source))
                 detail = edge.detail if is_flow else {}
-                ep = detail.get("path") if is_flow else node.path
+                ep = detail.get("path") if is_flow else source_paths[source]
                 line = detail.get("start_line") if is_flow else edge.source_line
                 end = detail.get("end_line") if is_flow else edge.end_line
                 if ep and line is not None:

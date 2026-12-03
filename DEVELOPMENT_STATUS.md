@@ -1,5 +1,9 @@
 # Development Status
 
+## Phase 12 — VELOCITY, local candidate
+
+The explorer loads the canvas separately and uses a worker for large dependency layouts. Neighborhood queries now scale with traversal depth. The candidate passed 466 native backend tests, 113 frontend tests, 29 fixture browser tests and the real browser workflow, including live Groq 20B acceptance in both response formats (json_object passed 1 of 2 attempts, json_schema 1 of 1). Mobile explorer performance and LCP remain open, as does an unconfirmed graph and flow stage slowdown in the single 5,000-file persisted run. [Benchmark results and acceptance matrix](docs/PHASE_12_MILESTONES.md).
+
 ## Phase 11 — SENTINEL, release blocked
 
 Through 2026-12-03, the native Windows stack passed 465 backend tests, 113 frontend unit tests and 28 mocked browser tests. After two mobile layout fixes, all 52 route, viewport and theme checks passed. Real ZIP and GitHub imports reached execution flows. The Groq browser test opened a verified citation and restored the conversation after reload. All four question modes produced source-checked answers across the live runs. Both Groq models passed the closing smoke. Gemini rejected credentials and OpenAI returned quota exhaustion. The candidate corrects usage accounting and display for rejected completions. [Current verification, commands and open gates](docs/PHASE_11_MILESTONES.md).

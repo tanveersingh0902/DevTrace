@@ -22,7 +22,7 @@ import {
 } from "./labels";
 import { usePolling } from "./usePolling";
 import { useRequest } from "./useRequest";
-import { FlowWorkspace } from "./FlowWorkspace";
+const FlowWorkspace = lazy(() => import("./FlowWorkspace").then(module => ({ default: module.FlowWorkspace })));
 import { Workspace } from "./Workspace";
 import { StatusBadge } from "@/components/ui/status-badge";
 
@@ -227,7 +227,7 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
       <ErrorState title="Analysis run unavailable" description="This run belongs to a different repository."/> :
       data.status === "completed" ? (aiView ? <Suspense fallback={<LoadingState title="Opening assistant" lines={4}/>}>
         <AIWorkspace key={p + data.id} projectId={p} runId={data.id} revision={data.source_revision ?? data.content_digest}/></Suspense> :
-        flowView ? <FlowWorkspace key={data.id} project={project} runId={data.id}/> :
+        flowView ? <Suspense fallback={<LoadingState title="Opening execution flow" lines={4}/>}><FlowWorkspace key={data.id} project={project} runId={data.id}/></Suspense> :
           <GraphLifecycle key={data.id} project={project} run={data}/>) :
       <RunLifecycle project={project} run={data} refresh={() => setRevision(n => n + 1)} poll={run}/>}
     </div>

@@ -102,6 +102,10 @@ Add observability, backups/recovery runbook, security review, dependency scannin
 performance/load testing, measured worker scaling, retention controls, deployment guidance,
 and additional language extractors one at a time.
 
+## Phase 12 — VELOCITY
+
+Measure native worker scaling, explorer rendering, PostgreSQL traversal and grounded AI. The explorer targets are mobile Lighthouse performance ≥90, LCP ≤2.5 s and accessibility 100. Keep citation validation and provider selection intact. [Local measurements and outstanding work](docs/PHASE_12_MILESTONES.md).
+
 ## Deferred by design
 
 Microservices, graph/vector databases, cache clusters, queue brokers, private-repository

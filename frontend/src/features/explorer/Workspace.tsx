@@ -15,7 +15,8 @@ import { errorMessage } from "../../lib/errors";
 import {
   DEFAULT_NODE_KINDS, EDGE_KINDS, GRAPH_LIMITS, NODE_KINDS, graph, projectionParams, type ProjectionQuery
 } from "./api";
-import { GraphCanvas, type Highlight } from "./GraphCanvas";
+import type { Highlight } from "./GraphCanvas";
+const GraphCanvas = lazy(() => import("./GraphCanvas").then(module => ({ default: module.GraphCanvas })));
 import { EdgeInspector, NodeInspector } from "./Inspector";
 import { nodeKindLabel, safeText } from "./labels";
 import { MetricsPanel } from "./MetricsPanel";
@@ -100,7 +101,7 @@ export function Workspace({ projectId, runId }: { projectId: string; runId: stri
   const selectedEdge = selectedNode ? undefined : params.get("edge") ?? undefined;
   const queryKey = runId + ":" + JSON.stringify(projectionParams(query));
   const projection = useRequest(queryKey, signal => graph.projection(projectId, runId, query, signal));
-  const summary = useRequest("summary:" + runId, signal => graph.summary(projectId, runId, signal));
+  const summary = useRequest(projection.error && !projection.previous ? "summary:" + runId : undefined, signal => graph.summary(projectId, runId, signal));
   const cycles = useRequest("cycles:" + runId, signal => graph.cycles(projectId, runId, signal));
   const view = projection.data ?? projection.previous;
 
@@ -109,6 +110,7 @@ export function Workspace({ projectId, runId }: { projectId: string; runId: stri
   useEffect(() => {
     const limits = projection.data?.limits;
     if (!limits) return;
+    if (limits.max_nodes >= query.maxNodes && limits.max_edges >= query.maxEdges) return;
     setCaps(previous => ({
       nodes: limits.max_nodes < query.maxNodes ? Math.min(previous.nodes, limits.max_nodes) : previous.nodes,
       edges: limits.max_edges < query.maxEdges ? Math.min(previous.edges, limits.max_edges) : previous.edges
@@ -217,7 +219,7 @@ export function Workspace({ projectId, runId }: { projectId: string; runId: stri
   }, [cycleList, focus]);
 
   const selected = selectedNode ? nodeIndex.get(selectedNode) : undefined;
-  const graphSummary = summary.data ?? view?.summary;
+  const graphSummary = view?.summary ?? summary.data;
   const limits = view?.limits;
   const centerLabel = query.center ? nodeIndex.get(query.center)?.label ?? query.center : undefined;
   const resetQuery: ProjectionQuery = { depth: 1, direction: "both", kinds: DEFAULT_NODE_KINDS, edgeKinds: EDGE_KINDS,
@@ -266,9 +268,9 @@ export function Workspace({ projectId, runId }: { projectId: string; runId: stri
     canvas = <EmptyState title="No nodes match this view" description="Widen the node or relationship filters, or return to the overview."
       action={<Button variant="secondary" onClick={() => navigate(resetQuery, {})}>Reset view</Button>}/>;
   } else {
-    canvas = <GraphCanvas nodes={merged.nodes} edges={merged.edges} selectedNode={selectedNode} selectedEdge={selectedEdge}
+    canvas = <Suspense fallback={<LoadingState title="Opening graph canvas" className="h-full"/>}><GraphCanvas nodes={merged.nodes} edges={merged.edges} selectedNode={selectedNode} selectedEdge={selectedEdge}
       center={query.center} cycle={highlight} onSelectNode={selectNode} onSelectEdge={selectEdge}
-      onFocusNode={focusNode} onExpandNode={expandNode}/>;
+      onFocusNode={focusNode} onExpandNode={expandNode}/></Suspense>;
   }
 
   const status = <div className="view-bar" aria-live="polite">
