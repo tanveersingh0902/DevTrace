@@ -7,7 +7,7 @@ Python venv package. Reopen the terminal after installing prerequisites.
 
 From a checkout, run `./scripts/dev.ps1 setup` in PowerShell, or
 `bash scripts/dev.sh setup` on Linux. Setup checks tools, creates `backend/.venv`,
-installs backend development dependencies and locked frontend dependencies, and
+installs backend development dependencies from the hashed lock (`backend/requirements-dev.lock`) and locked frontend dependencies, and
 copies `.env.example` only when `.env` does not exist. It never overwrites settings.
 
 ## PostgreSQL

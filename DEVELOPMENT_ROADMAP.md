@@ -114,6 +114,10 @@ Audit authentication, authorization, intake, AI safeguards, database privileges,
 
 Production deployment and operational readiness: native Linux install, systemd, Caddy/TLS, monitoring, scheduled backup and verified recovery, bounded capacity, a shorter explorer critical path, per-model AI verification and written deployment, upgrade and rollback procedures. Host-level items are reported BLOCKED where no Linux host or domain exists. [Matrix and readiness checklist](docs/PHASE_14_MILESTONES.md) · [Operations runbook](docs/OPERATIONS.md).
 
+## Phase 15 — GENESIS
+
+Final release preparation for the first stable open-source release. It separates software readiness from public hosting. The phase adds hashed Python locks, reproducible release artifacts with checksums, contributor and security documentation, per-model AI verification, and repository hygiene. Hosting gates stay BLOCKED until they are run on a real Linux host. [Matrix, release checklist and owner actions](docs/PHASE_15_MILESTONES.md).
+
 ## Deferred by design
 
 Microservices, graph/vector databases, cache clusters, queue brokers, private-repository

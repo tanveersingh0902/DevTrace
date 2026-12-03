@@ -16,6 +16,19 @@ git switch -c docs/clarify-setup upstream/main
 
 Add the remote once. Contributors working in a clone of the main repository can use `origin/main`. Choose a short branch name such as `fix/registration-error` or `docs/clarify-setup`.
 
+## Your first contribution
+
+- Read the [README](README.md) for the big picture and [ARCHITECTURE.md](ARCHITECTURE.md) for module boundaries.
+  Backend code lives in `backend/app` (routes in `api/`, logic in `services/`, workers in `workers/`, parsers in
+  `analysis/`, `dependencies/` and `flows/`). Frontend features live in `frontend/src/features`.
+- Good first changes are focused: a documentation fix, a parser edge case with a fixture test, or an accessibility
+  improvement with a Playwright check.
+- Python dependencies are pinned in hashed lock files. To add or upgrade one, edit `backend/pyproject.toml`, then
+  regenerate both locks with the command in their headers (it needs [uv](https://docs.astral.sh/uv/)). Commit the
+  locks with the change. `backend/tests/test_release.py` fails if a declared dependency is missing from a lock.
+- The fixture-backed browser suite (`npm run test:e2e`) needs no backend or credentials. Use it to check UI
+  changes quickly.
+
 ## Make and test the change
 
 Keep each pull request focused on one problem. Preserve the route, service and repository boundaries described in the [architecture](ARCHITECTURE.md). Include an Alembic migration for a schema change and update the [API contract](API_DESIGN.md) when a caller-visible contract changes.

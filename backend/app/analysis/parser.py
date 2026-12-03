@@ -33,10 +33,12 @@ def parser_process(limits, checkpoint, extractor=extract):
     try:
         monitor = psutil.Process(process.pid)
 
+        # perf_counter, not monotonic: on Windows, Python 3.11's monotonic clock ticks every 15.6 ms, so a short
+        # deadline could be missed when the reply arrives within one tick (Phase 15).
         def receive(deadline, timeout_code):
             while True:
                 checkpoint()
-                if time.monotonic() >= deadline:
+                if time.perf_counter() >= deadline:
                     raise WorkerError(timeout_code)
                 if not process.is_alive():
                     raise WorkerError("parser_unavailable", retryable=True)
@@ -55,9 +57,9 @@ def parser_process(limits, checkpoint, extractor=extract):
             if not ready:
                 # Windows spawns a fresh interpreter. Supervise startup separately from
                 # parsing so its cost is not charged to the first source file.
-                receive(time.monotonic() + 30, "parser_unavailable")
+                receive(time.perf_counter() + 30, "parser_unavailable")
                 ready = True
-            deadline = time.monotonic() + limits["parse_seconds"]
+            deadline = time.perf_counter() + limits["parse_seconds"]
             pipe.send(args)
             return receive(deadline, "analysis_parse_timeout")
 

@@ -76,13 +76,17 @@ test.describe("architecture explorer workspace", () => {
   });
 
   test("canvas shortcuts, focus mode and palette commands", async ({ page }) => {
-    await page.locator(".react-flow__pane").click();
+    // Focus the canvas without a pointer click: a click during the initial fit animation can land on a moving node,
+    // and a selected node claims the first Escape (it clears the selection before focus mode exits). Phase 15 flake.
+    const canvas = page.getByRole("group", { name: /^Graph canvas/ });
+    await canvas.focus();
     await page.keyboard.press("z");
     await expect(page.locator("[data-focus=true]")).toBeVisible();
     await expect(page.getByRole("button", { name: "Account" })).toHaveCount(0);
+    await expect(page.locator(".react-flow__node.selected")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
-    await page.locator(".react-flow__pane").click();
+    await canvas.focus();
     await page.keyboard.press("]");
     await expect(page.getByRole("button", { name: "Show inspector panel" }).first()).toBeVisible();
     await page.keyboard.press("Control+k");

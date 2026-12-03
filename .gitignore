@@ -37,3 +37,6 @@ coverage/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Release artifacts built by scripts/release.py (never committed)
+/release/

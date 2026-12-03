@@ -40,4 +40,5 @@
 - [ ] I added regression coverage for changed behavior where appropriate.
 - [ ] I checked the documentation and migration impact.
 - [ ] I recorded live-provider and production-host gates separately from fixture tests.
-- [ ] For release work, I updated `docs/PHASE_10_MILESTONES.md` with measured results and remaining blockers.
+- [ ] If I changed Python dependencies, I regenerated `backend/requirements.lock` and `backend/requirements-dev.lock` (see their headers).
+- [ ] For release work, I updated the current phase report (`docs/PHASE_*_MILESTONES.md`) and `CHANGELOG.md` with measured results and remaining blockers.

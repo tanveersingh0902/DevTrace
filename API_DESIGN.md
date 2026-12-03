@@ -278,9 +278,9 @@ above. Use an HTTP client with an in-memory cookie jar. Keep access tokens in me
 
 | Step | Request | Expected response |
 | --- | --- | --- |
-| 1 | POST `/api/v1/auth/login` with JSON `{"email":"person@example.com","password":"a long unique passphrase"}` | 200, `{"access_token":"<JWT>","token_type":"bearer"}` and a `devtrace_refresh` cookie |
+| 1 | POST `/api/v1/auth/login` with JSON `{"email":"person@example.com","password":"a long unique passphrase"}` | 200, `{"access_token":"<JWT>","token_type":"bearer","user":{…}}` and a `devtrace_refresh` cookie. `user` (Phase 14, additive) is the same object `GET /auth/me` returns |
 | 2 | GET `/api/v1/auth/me` with `Authorization: Bearer <JWT>` | 200, the same six public user fields returned by registration |
-| 3 | POST `/api/v1/auth/refresh` with the cookie and an empty body | 200, a new access token and replacement cookie with the original family expiry |
+| 3 | POST `/api/v1/auth/refresh` with the cookie and an empty body | 200, a new access token and `user` (as in step 1), and a replacement cookie with the original family expiry |
 | 4 | POST `/api/v1/auth/logout` with the replacement cookie and an empty body | 204, empty body, cookie cleared. Repeating the request returns 204 |
 | 5 | Repeat step 2 using either access token | 401 after the logout transaction commits |
 
