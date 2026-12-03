@@ -8,9 +8,11 @@ snapshot, parses it without executing it, and lets you explore files, modules, s
 flows in the browser. An optional AI assistant answers questions about the code, and every claim it makes cites
 verified source lines from that exact snapshot.
 
-**Status:** release candidate **0.2.0-rc.1**. The software is feature-complete for this release and verified on
-native Windows with PostgreSQL. Production hosting (Linux, systemd, TLS) has not been verified yet. See
-[release readiness](docs/PHASE_15_MILESTONES.md) for the exact gates.
+**Status:** release candidate **0.9.0-rc.1**, which follows the published
+[v0.8.0](https://github.com/tanveersingh0902/DevTrace/releases/tag/v0.8.0). The software is feature-complete for
+this release and verified on native Windows with PostgreSQL. Production hosting (Linux, systemd, TLS) has not been
+verified yet. See [release finalization](docs/RELEASE_FINALIZATION.md) for the exact gates and the
+[release notes](docs/RELEASE_NOTES.md) for upgrading from v0.8.0.
 
 ![Architecture explorer, dark theme](docs/ui-ux/aura9/desktop-dark-10-explorer-dependencies.png)
 
@@ -182,9 +184,12 @@ CI runs the same checks on Linux for every pull request, plus migration round tr
 
 The [roadmap](ROADMAP.md) lists what each phase delivered, and [development status](DEVELOPMENT_STATUS.md) records
 measured results. Known limitations for this release:
-- Mobile Lighthouse performance on the explorer is below target (LCP about 4 s on the simulated mid-range phone).
+- Mobile Lighthouse performance on the explorer is below target (LCP about 4.3 s on the simulated mid-range phone,
+  target 2.5 s). Meeting it needs an architectural change.
 - Production hosting gates (Linux, systemd, TLS) are unverified.
-- OpenAI and Gemini are not verified for this release, so they stay disabled.
+- OpenAI and Gemini are not verified for this release, so they stay disabled. With the recommended Groq strict-schema
+  configuration, 3 of 20 GPT-OSS 20B requests in testing still ended in a visible error (`ai_invalid_output`)
+  that the reader can retry. Uncited answers are never shown.
 
 ## Contributing, security and license
 

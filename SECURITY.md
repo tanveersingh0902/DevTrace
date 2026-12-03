@@ -4,11 +4,11 @@
 
 | Version | Supported |
 | --- | --- |
-| `main` and the latest 0.2.x release candidate | Yes: fixes land on `main` and in the next candidate |
-| Earlier development snapshots | No |
+| `main` and the latest 0.9.x release candidate | Yes: fixes land on `main` and in the next candidate |
+| v0.8.0 and earlier | No: upgrade to 0.9.0. Later phases fixed security issues found in audits, e.g. the per-account login budget (Phase 13) |
 
 There is no long-term maintenance branch yet. A release candidate certifies the software checks recorded in
-[release readiness](docs/PHASE_15_MILESTONES.md), not a production deployment. Read the unverified hosting gates
+[release finalization](docs/RELEASE_FINALIZATION.md), not a production deployment. Read the unverified hosting gates
 there, and the [operations runbook](docs/OPERATIONS.md), before running a public instance. Include the affected
 commit, branch or release in a report so maintainers can identify the relevant code and migrations.
 

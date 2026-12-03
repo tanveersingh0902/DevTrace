@@ -4,8 +4,12 @@ import re
 import tomllib
 from pathlib import Path
 
+from packaging.version import Version
+
 from app import __version__
 
+# The newest version published on GitHub (tag v0.8.0, 2026-11-30). Update it after each release is published.
+LATEST_PUBLISHED = "0.8.0"
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -19,6 +23,21 @@ def test_release_versions_agree():
     lock = json.loads((ROOT / "frontend/package-lock.json").read_text(encoding="utf-8"))["version"]
     assert __version__ == project
     assert {pep440(project), pep440(package), pep440(lock)} == {project}
+
+
+def test_release_version_follows_published_history():
+    # A candidate numbered below a published release (as 0.2.0-rc.1 was, after v0.8.0) sorts before it.
+    assert Version(__version__) > Version(LATEST_PUBLISHED)
+
+
+def test_changelog_and_release_notes_name_the_release():
+    package = json.loads((ROOT / "frontend/package.json").read_text(encoding="utf-8"))["version"]
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    first = re.search(r"^## \[([^\]]+)\]", changelog, re.M)
+    assert first and first.group(1) == package
+    assert f"[{LATEST_PUBLISHED}]" in changelog  # published history is kept, not rewritten
+    notes = (ROOT / "docs/RELEASE_NOTES.md").read_text(encoding="utf-8").splitlines()[0]
+    assert notes.startswith(f"# DevTrace {package} ")
 
 
 def test_hashed_locks_cover_every_runtime_dependency():

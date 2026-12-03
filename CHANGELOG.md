@@ -2,7 +2,17 @@
 
 This project records notable changes using [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased — 0.2.0-rc.1 candidate
+## [0.9.0-rc.1] — Unreleased
+
+Release candidate. Python package `0.9.0rc1`. API `v1`. Migrations added since 0.8.0: `20261204_0010` (AI) and
+`20261205_0011` (statement-level seal guards). [Release notes](docs/RELEASE_NOTES.md).
+
+### Release finalization
+
+- Renumber the release candidate from the unpublished `0.2.0-rc.1` to `0.9.0-rc.1`, so it follows the published
+  `v0.8.0`. A test now fails if the version is not newer than the latest published release.
+- Release notes document upgrading from and rolling back to `v0.8.0`, including the two new migrations.
+- `scripts/release.py` writes `SHA256SUMS` with LF line endings on every platform. A Windows build wrote CRLF, so `sha256sum -c` failed.
 
 ### Phase 15 — GENESIS
 
@@ -112,6 +122,15 @@ This project records notable changes using [Keep a Changelog](https://keepachang
   question types; prompt-injection, redaction and isolation regression tests (migration
   `20261204_0010`). Live-provider acceptance pending: OpenAI HTTP 429, Ollama not installed.
 
+## [0.8.0] — 2026-11-30
+
+Published as the GitHub release and annotated tag `v0.8.0` ("DevTrace — Project AURA"), with no attached artifacts.
+The tag points to `0eee93d` on the `aura/03-09-complete-transformation` branch. Its tree is identical to `main`
+commit `573f5d3` (#32). The package metadata in that tag still read `0.1.0`. Migration head: `20261203_0009`.
+This section lists everything up to and including that release.
+
+### Added
+
 - **Project AURA 3–9 (Obsidian Aurora UI).** Full report, test results and limitations: [docs/ui-ux/AURA_3_9.md](docs/ui-ux/AURA_3_9.md).
   - App shell: collapsible navigation rail (`Ctrl/⌘ B`, persisted), route-derived breadcrumbs and page titles, skip link, focus moved to the page heading after navigation, mobile navigation sheet, account menu with copyable account ID.
   - `Ctrl/⌘ K` command palette (cmdk): pages, the first page of projects, the current project's repositories, explorer graph-node search through the existing search endpoint, theme, shortcuts and contextual explorer commands. Keyboard shortcuts dialog.
@@ -168,3 +187,6 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 - `SnapshotProcessor` accepts ref override, stage, checkpoint and in-transaction finalize hooks.
 - Reworked the README around the implemented milestone and the Windows PowerShell development workflow.
 - Documented database pool settings and Vite environment loading, consolidated ignore rules, and added editor defaults.
+
+[0.9.0-rc.1]: https://github.com/tanveersingh0902/DevTrace/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/tanveersingh0902/DevTrace/releases/tag/v0.8.0

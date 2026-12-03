@@ -43,7 +43,7 @@ def versions() -> dict[str, str]:
 
 
 def pep440(version: str) -> str:
-    """0.2.0-rc.1 (npm/SemVer) and 0.2.0rc1 (Python) name the same release."""
+    """0.9.0-rc.1 (npm/SemVer) and 0.9.0rc1 (Python) name the same release."""
     return re.sub(r"-?(a|b|rc)\.?(\d+)$", r"\1\2", version.replace("-alpha.", "a").replace("-beta.", "b"))
 
 
@@ -125,7 +125,8 @@ def build(out: Path) -> None:
     built = sorted(p for p in dist.rglob("*") if p.is_file() and not p.name.endswith(".map"))
     archive(frontend, name + "-frontend-dist", [(p.relative_to(dist).as_posix(), p, 0o644) for p in built], mtime)
     sums = [f"{sha256(path)}  {path.name}" for path in (source, frontend)]
-    (out / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="utf-8")
+    # LF on every platform: a Windows build would otherwise write CRLF, and `sha256sum -c` then looks for "name\r".
+    (out / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps({"version": version, "source_date_epoch": mtime, "artifacts": sums}, indent=2))
 
 
