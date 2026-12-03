@@ -133,7 +133,7 @@ jobs:
         # The suite runs on channel "chrome" (E2E_CHANNEL); CI has no browser until Playwright installs one,
         # plus the shared libraries headless Chrome needs on a bare ubuntu runner.
         run: npx playwright install --with-deps chrome
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: frontend-dist
           path: frontend/dist
