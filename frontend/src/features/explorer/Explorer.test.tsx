@@ -239,7 +239,7 @@ describe("interactive explorer", () => {
     apiClient.defaults.adapter = serve("VIEWER");
     const { container } = display(explorer);
     expect(await screen.findByText("a.ts")).toBeInTheDocument();
-    expect(screen.getByText("? ./missing (ambiguous: 2)")).toBeInTheDocument();
+    expect(await screen.findByText("? ./missing (ambiguous: 2)")).toBeInTheDocument();
     expect(screen.getByText("ambiguous · 2")).toBeInTheDocument();
     expect(container.querySelector(".graph-node-unresolved")).not.toBeNull();
     expect(container.querySelector(".graph-node-external")).not.toBeNull();

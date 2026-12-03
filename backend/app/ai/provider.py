@@ -14,6 +14,7 @@ import json
 import time
 from collections import deque
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from typing import Protocol
 
 import httpx
@@ -245,8 +246,15 @@ def _error_object(body: bytes) -> dict:
 
 def _retry_after(response: httpx.Response) -> float | None:
     try:
-        return float(response.headers.get("retry-after", ""))
+        value = response.headers.get("retry-after", "")
+        return float(value)
     except ValueError:
+        try:
+            deadline = parsedate_to_datetime(value)
+            if deadline.tzinfo is not None:
+                return max(0, deadline.timestamp() - time.time())
+        except (ValueError, TypeError, OverflowError, OSError):
+            pass
         return None
 
 

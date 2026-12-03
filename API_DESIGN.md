@@ -314,7 +314,12 @@ Logout also accepts a previously issued token from that family.
 | 503 | Signing key unavailable |
 
 The login budget defaults to 10 attempts per client address per 900 seconds
-(`LOGIN_RATE_LIMIT`, `LOGIN_RATE_WINDOW_SECONDS`). Configure trusted proxy handling at
+(`LOGIN_RATE_LIMIT`, `LOGIN_RATE_WINDOW_SECONDS`). A second budget of 20 attempts per
+account over the same window (`LOGIN_ACCOUNT_RATE_LIMIT`) applies whatever the client
+address, is keyed by a SHA-256 digest of the normalized email, and treats unknown accounts
+identically. Once it is spent, the correct password also receives 429 until the window
+expires; this bounds distributed guessing at the cost of a temporary, targeted lockout.
+Configure trusted proxy handling at
 deployment so the ASGI client address represents the caller. Audit records include login
 success/failure, successful rotation, detected reuse and logout. Session state changes
 and their audit events commit together.

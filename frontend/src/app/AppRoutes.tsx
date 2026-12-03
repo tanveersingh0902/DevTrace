@@ -18,7 +18,18 @@ const ShowcasePage = showcaseEnabled
 // The public landing page carries the marketing visuals; it never loads for signed-in sessions.
 const LandingPage = lazy(() => import("../features/landing/LandingPage").then(module => ({ default: module.LandingPage })));
 // The signed-in application (shell, pages, motion, palette host) is its own chunk; auth and landing never load it.
-const SignedInApp = lazy(() => import("./SignedInApp"));
+const loadSignedIn = () => import("./SignedInApp");
+const SignedInApp = lazy(loadSignedIn);
+// A deep link into the workspace almost always restores a session. Fetch its chunks while the refresh cookie is
+// exchanged, not after /auth/me answers. Landing and auth routes never reach this; a signed-out deep link only
+// downloads code it would need after signing in.
+const initialPath = typeof window === "undefined" ? "" : window.location.pathname;
+// Started just after the first frame so the splash paints before these chunks download and evaluate.
+if (/^\/projects(\/|$)/.test(initialPath)) requestAnimationFrame(() => setTimeout(() => {
+  void loadSignedIn().catch(() => { /* The route loader reports failures when it renders. */ });
+  if (/\/runs\/[^/]+/.test(initialPath))
+    void import("../features/explorer/ExplorerPage").catch(() => { /* Reported by the explorer route. */ });
+}, 0));
 
 /** Branded splash while the refresh cookie is exchanged for a session, and while the signed-in chunk loads. */
 function Splash({ label }: { label: string }) {

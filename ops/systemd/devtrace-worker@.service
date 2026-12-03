@@ -24,6 +24,10 @@ ProtectHome=true
 PrivateTmp=true
 ReadWritePaths=/var/lib/devtrace
 UMask=0077
+# Hard backstop for the parser's sampled RSS limit (ANALYSIS_MEMORY_MB, checked every 20 ms) and the worker
+# itself. Size to the largest repository you admit; Phase 12 measured ~1 GiB parent peak at 5,000 files.
+MemoryMax=2G
+TasksMax=128
 
 [Install]
 WantedBy=multi-user.target

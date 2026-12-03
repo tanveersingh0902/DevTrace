@@ -22,7 +22,7 @@ import {
 } from "./labels";
 import { usePolling } from "./usePolling";
 import { useRequest } from "./useRequest";
-import { FlowWorkspace } from "./FlowWorkspace";
+const FlowWorkspace = lazy(() => import("./FlowWorkspace").then(module => ({ default: module.FlowWorkspace })));
 import { Workspace } from "./Workspace";
 import { StatusBadge } from "@/components/ui/status-badge";
 
@@ -44,8 +44,10 @@ function RunSwitcher({ projectId, repositoryId, runId, status }: {
   projectId: string; repositoryId: string; runId: string; status?: string
 }) {
   const navigate = useNavigate();
-  // Reloads when the current run changes status so its label never goes stale.
-  const runs = useRequest("runs:" + repositoryId + ":" + runId + ":" + (status ?? ""), signal => analysis.list(projectId, { repositoryId }, signal));
+  // Reloads when the current run changes status so its label never goes stale. Waiting for the first status
+  // avoids requesting the same list twice on every explorer visit (once unknown, once loaded).
+  const runs = useRequest(status ? "runs:" + repositoryId + ":" + runId + ":" + status : undefined,
+    signal => analysis.list(projectId, { repositoryId }, signal));
   const items = runs.data?.items ?? [];
   const known = items.some(item => item.id === runId);
   return <label className="run-switcher grid gap-1 text-caption text-fg-subtle">Analysis run
@@ -227,7 +229,7 @@ export function ExplorerPage({ project, repositoryId, runId }: { project: Projec
       <ErrorState title="Analysis run unavailable" description="This run belongs to a different repository."/> :
       data.status === "completed" ? (aiView ? <Suspense fallback={<LoadingState title="Opening assistant" lines={4}/>}>
         <AIWorkspace key={p + data.id} projectId={p} runId={data.id} revision={data.source_revision ?? data.content_digest}/></Suspense> :
-        flowView ? <FlowWorkspace key={data.id} project={project} runId={data.id}/> :
+        flowView ? <Suspense fallback={<LoadingState title="Opening execution flow" lines={4}/>}><FlowWorkspace key={data.id} project={project} runId={data.id}/></Suspense> :
           <GraphLifecycle key={data.id} project={project} run={data}/>) :
       <RunLifecycle project={project} run={data} refresh={() => setRevision(n => n + 1)} poll={run}/>}
     </div>

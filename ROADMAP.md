@@ -16,6 +16,8 @@ The browser workspace supports registration, session restoration and role-aware 
 | 9 · Operations and expansion (ATLAS) | Merged; baseline hosted CI passed; production host gates open | Python analysis, performance, reliability, observability, security sweep, deployment guide, CI/CD. Java/Go deferred. [Milestones](docs/PHASE_9_MILESTONES.md) |
 | 10 · Release readiness (LAUNCH) | Candidate preparation; mandatory gates open | Mobile sheets, persisted inspector IDs, native tooling, CSP fix and release evidence. [Measured results](docs/PHASE_10_MILESTONES.md) |
 | 11 · Verification and stabilization (SENTINEL) | Release blocked | Native PostgreSQL, Aurora browser workflows, real PRISM probes, dependency audits and restore drills. [Results and remaining work](docs/PHASE_11_MILESTONES.md) |
+| 12 · VELOCITY | Implemented locally, performance gates open | Explorer loading and layout, bounded PostgreSQL traversal and PRISM request efficiency. [Benchmarks and remaining gates](docs/PHASE_12_MILESTONES.md) |
+| 13 · FORTRESS | Implemented locally; release blocked | Security audit and fixes, least-privilege role verification, restore drill, concurrency and AI format evaluation. [Findings and readiness checklist](docs/PHASE_13_MILESTONES.md) |
 
 OS-1 adds the repository's open-source foundation alongside Phase 2. For verification results, see [development status](DEVELOPMENT_STATUS.md). The engineering plan owns the detailed scope and exit criteria. [Development roadmap](DEVELOPMENT_ROADMAP.md) · [Phase 2 milestones](docs/PHASE_2_MILESTONES.md)
 

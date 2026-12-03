@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState } from "react";
+import { useEffect, lazy, Suspense, useCallback, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, CircleCheck, FolderGit2, Network, TriangleAlert, Upload } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -27,7 +27,8 @@ import { RepositoryPage } from "../repositories/RepositoryPage";
 import { repositories } from "../repositories/api";
 import { repositoryStatus } from "../repositories/labels";
 // React Flow and the layout engine load only when an explorer route opens.
-const ExplorerPage = lazy(() => import("../explorer/ExplorerPage").then(module => ({ default: module.ExplorerPage })));
+const loadExplorer = () => import("../explorer/ExplorerPage");
+const ExplorerPage = lazy(() => loadExplorer().then(module => ({ default: module.ExplorerPage })));
 
 const TAB_LABEL: Record<string, string> = { overview: "Overview", repositories: "Repositories", members: "Members", settings: "Settings" };
 
@@ -130,6 +131,9 @@ function SettingsTab({ project, saved }: { project: Project; saved: () => void }
 }
 
 export function ProjectPage({ id, tab, repositoryId, runId }: { id: string; tab: string; repositoryId?: string; runId?: string }) {
+  useEffect(() => {
+    if (repositoryId && runId) void loadExplorer().catch(() => { /* Route loader reports failures on navigation. */ });
+  }, [repositoryId, runId]);
   const project = useResource(useCallback(() => projects.get(id), [id]));
   const [notice, setNotice] = useState("");
   const location = useLocation();

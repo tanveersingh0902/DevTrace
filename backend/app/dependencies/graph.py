@@ -655,7 +655,6 @@ def compute_metrics(
     for scc in sorted_sccs[: limits.max_scc_report]:
         if checkpoint is not None:
             checkpoint()
-        scc_set = set(scc)
         cycle_nodes = []
         for nid in sorted(scc, key=lambda x: (G.nodes[x].get("path", ""), x)):
             node = G.nodes[nid]
@@ -666,8 +665,8 @@ def compute_metrics(
                 "label": node.get("label", ""),
             })
         cycle_edges = []
-        for u, v, key, edata in G.edges(keys=True, data=True):
-            if u in scc_set and v in scc_set and edata.get("kind") in (
+        for u, v, key, edata in G.out_edges(scc, keys=True, data=True):
+            if v in scc and edata.get("kind") in (
                 EdgeKind.IMPORT.value, EdgeKind.RE_EXPORT.value,
             ):
                 cycle_edges.append({

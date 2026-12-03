@@ -49,6 +49,16 @@ def test_errors_do_not_leak(status, code):
         call(provider)
 
 
+def test_http_date_rate_limit_beyond_deadline_is_not_retried():
+    calls = []
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429, headers={"Retry-After": "Wed, 31 Dec 2098 23:59:59 GMT"})
+    with pytest.raises(ProviderError, match="^ai_provider_rate_limited$"):
+        call(JSONProvider(settings(), transport=httpx.MockTransport(handler)))
+    assert len(calls) == 1
+
+
 def test_retry_budget():
     calls = []
     def handler(request):

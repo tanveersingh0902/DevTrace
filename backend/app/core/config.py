@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     refresh_session_days: int = Field(default=7, ge=1, le=90)
     login_rate_limit: int = Field(default=10, ge=1, le=1000)
     login_rate_window_seconds: int = Field(default=900, ge=1, le=86400)
+    # Per-account budget over the same window, so rotating client addresses cannot extend guessing.
+    login_account_rate_limit: int = Field(default=20, ge=1, le=1000)
 
     github_api_timeout_seconds: float = Field(default=10, gt=0, le=60)
     github_download_timeout_seconds: float = Field(default=30, gt=0, le=120)

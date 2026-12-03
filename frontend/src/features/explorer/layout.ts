@@ -46,8 +46,9 @@ export function parallelIndex(edges: GraphEdge[]) {
   }
   const result = new Map<string, { index: number; count: number; sign: 1 | -1; multiplicity: number }>();
   for (const group of groups.values()) {
+    const forward = group.reduce((count, edge) => count + Number(edge.source <= edge.target), 0);
     group.forEach((edge, index) => {
-      const multiplicity = group.filter(other => other.source === edge.source && other.target === edge.target).length;
+      const multiplicity = edge.source <= edge.target ? forward : group.length - forward;
       result.set(edge.id, { index, count: group.length, sign: edge.source <= edge.target ? 1 : -1, multiplicity });
     });
   }

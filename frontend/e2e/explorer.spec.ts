@@ -118,3 +118,23 @@ test.describe("architecture explorer workspace", () => {
     expect(await axe(page)).toEqual([]);
   });
 });
+
+test("lays out a 200-node projection in a worker and renders the visible subset", async ({ page }) => {
+  await page.route(/\/analysis-runs\/[^/]+\/graph\?/, async route => {
+    const response = await route.fetch();
+    const projection = await response.json();
+    const nodes = Array.from({ length: 200 }, (_, i) => ({
+      ...projection.nodes[0], id: nodeId(i), label: "File " + i
+    }));
+    const edges = nodes.slice(1).map((node, i) => ({
+      ...projection.edges[0], id: "edge-" + i, source: nodes[i].id, target: node.id
+    }));
+    await route.fulfill({ json: { ...projection, nodes, edges } });
+  });
+  const worker = page.waitForEvent("worker");
+  await page.goto(explorer + "?n=200");
+  expect((await worker).url()).toContain("layout.worker");
+  await expect(page.locator(".view-bar")).toContainText("200 nodes");
+  await expect(page.locator(".react-flow__node").first()).toBeVisible();
+  await expect.poll(() => page.locator(".react-flow__node").count()).toBeLessThan(200);
+});

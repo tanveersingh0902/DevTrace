@@ -563,41 +563,34 @@ def get_node_neighborhood(
     truncated = False
     depth_reached = 0
 
+    def candidates(parent, neighbor, frontier):
+        query = select(parent.label("parent"), neighbor.label("neighbor")).where(
+            GraphEdge.graph_id == graph_id, parent.in_(frontier), neighbor.not_in(visited))
+        if edge_kinds:
+            query = query.where(GraphEdge.kind.in_(edge_kinds))
+        if exclude_type_only:
+            query = query.where(GraphEdge.is_type_only.is_(False))
+        return query
+
     for step in range(eff_depth):
-        next_frontier: set[str] = set()
-        for nid in sorted(frontier):
-            neighbors: set[str] = set()
-            if direction in ("out", "both"):
-                out_q = select(GraphEdge.target_id).where(
-                    GraphEdge.graph_id == graph_id,
-                    GraphEdge.source_id == nid,
-                )
-                if edge_kinds:
-                    out_q = out_q.where(GraphEdge.kind.in_(edge_kinds))
-                if exclude_type_only:
-                    out_q = out_q.where(GraphEdge.is_type_only.is_(False))
-                neighbors.update(db.scalars(out_q).all())
+        # Preserve parent-first BFS selection at the node cap. A neighbor reached
+        # from multiple parents belongs to the first parent in stable-ID order.
 
-            if direction in ("in", "both"):
-                in_q = select(GraphEdge.source_id).where(
-                    GraphEdge.graph_id == graph_id,
-                    GraphEdge.target_id == nid,
-                )
-                if edge_kinds:
-                    in_q = in_q.where(GraphEdge.kind.in_(edge_kinds))
-                if exclude_type_only:
-                    in_q = in_q.where(GraphEdge.is_type_only.is_(False))
-                neighbors.update(db.scalars(in_q).all())
-
-            for neighbor in sorted(neighbors):
-                if neighbor not in visited:
-                    if len(visited) >= eff_nodes:
-                        truncated = True
-                        break
-                    visited.add(neighbor)
-                    next_frontier.add(neighbor)
-            if truncated:
-                break
+        if direction == "in":
+            adjacent = candidates(GraphEdge.target_id, GraphEdge.source_id, frontier)
+        else:
+            adjacent = candidates(GraphEdge.source_id, GraphEdge.target_id, frontier)
+            if direction == "both":
+                adjacent = adjacent.union_all(candidates(GraphEdge.target_id, GraphEdge.source_id, frontier))
+        pairs = adjacent.subquery()
+        remaining = eff_nodes - len(visited)
+        neighbor = pairs.c.neighbor.collate("C")
+        rows = db.scalars(select(neighbor).group_by(neighbor)
+                          .order_by(func.min(pairs.c.parent.collate("C")), neighbor)
+                          .limit(remaining + 1)).all()
+        truncated = len(rows) > remaining
+        next_frontier = set(rows[:remaining])
+        visited.update(next_frontier)
 
         if next_frontier:
             depth_reached = step + 1
