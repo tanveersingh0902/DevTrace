@@ -1,10 +1,27 @@
 # Security policy
 
-DevTrace is in development. Include the affected commit or branch in a report so maintainers can identify the relevant code and migrations.
+## Supported versions
 
-There is no stable production release or supported long-term maintenance branch yet.
-Release-candidate metadata does not certify production readiness. Check the
-[release gates](docs/PHASE_10_MILESTONES.md) before operating a public instance.
+| Version | Supported |
+| --- | --- |
+| `main` and the latest 0.2.x release candidate | Yes: fixes land on `main` and in the next candidate |
+| Earlier development snapshots | No |
+
+There is no long-term maintenance branch yet. A release candidate certifies the software checks recorded in
+[release readiness](docs/PHASE_15_MILESTONES.md), not a production deployment. Read the unverified hosting gates
+there, and the [operations runbook](docs/OPERATIONS.md), before running a public instance. Include the affected
+commit, branch or release in a report so maintainers can identify the relevant code and migrations.
+
+## Security model in brief
+
+- Imported repositories are parsed, never executed. Intake rejects path traversal, links, oversized archives and
+  non-public GitHub targets.
+- Passwords use Argon2id. Access tokens are short-lived. Refresh tokens rotate, and reuse revokes the whole family.
+  Login is rate-limited per address and per account.
+- Every project route checks membership and role. The API runs as a least-privilege database role that cannot
+  alter sealed results.
+- AI providers receive only bounded, redacted evidence from the snapshot, and answers without verified citations
+  are rejected.
 
 Repository contents are untrusted input. Do not execute imported code to reproduce a
 report. Preserve project authorization, private AI history, immutable snapshot hashes,

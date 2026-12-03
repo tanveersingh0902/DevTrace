@@ -1,9 +1,17 @@
-# Current release preparation
+# DevTrace documentation
 
-[Phase 10 — LAUNCH](PHASE_10_MILESTONES.md) · [Native setup](LOCAL_SETUP.md) · [AI providers](AI_PROVIDERS.md) · [Draft release notes](RELEASE_NOTES.md)
+The architecture, database, API, roadmap and status documents live at the repository root. This directory holds
+guides and phase reports.
 
-# DevTrace Documentation
+| Need | Read |
+| --- | --- |
+| Run DevTrace locally (Windows or Linux, no Docker) | [LOCAL_SETUP.md](LOCAL_SETUP.md) |
+| Deploy it: components, configuration, proxy, roles | [DEPLOYMENT.md](DEPLOYMENT.md) |
+| Operate it: install, upgrade, rollback, backup and restore, monitoring | [OPERATIONS.md](OPERATIONS.md) |
+| Configure AI providers and models | [AI_PROVIDERS.md](AI_PROVIDERS.md) |
+| Release notes for the current candidate | [RELEASE_NOTES.md](RELEASE_NOTES.md) |
+| Current release readiness, matrix and open gates | [PHASE_15_MILESTONES.md](PHASE_15_MILESTONES.md) |
+| UI and design system | [ui-ux/](ui-ux/AURA_3_9.md) and [design-system/MASTER.md](../design-system/MASTER.md) |
 
-The architecture, database, API, roadmap, and status documents live at the repository root
-for immediate visibility. This directory is reserved for implementation and operational
-guides as the project grows.
+Earlier `PHASE_*_MILESTONES.md` files are dated records of what each phase measured. Read them as history; the
+newest report supersedes earlier gate statements.

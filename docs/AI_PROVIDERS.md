@@ -95,6 +95,11 @@ GROQ_API_KEY=...
 AI_RESPONSE_FORMAT=json_object  # json_schema also sends the answer schema to capable models
 ```
 
+For Groq GPT-OSS use `AI_RESPONSE_FORMAT=json_schema`. In JSON-object mode GPT-OSS 20B sometimes omits the required
+`uncertainty` array on smaller contexts (2 of 10 real-question replays rejected). With the strict schema, no answer
+was rejected by the validator ([Phase 15](PHASE_15_MILESTONES.md#ai-verification)). The code default stays
+`json_object` for providers without verified schema support.
+
 **Legacy settings still work.** `AI_PROVIDER=<provider>` enables that provider. If `AI_MODEL`
 is also set explicitly, it pins the default. A pinned model that is unusable is reported as
 unavailable. It is never replaced.

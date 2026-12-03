@@ -1,5 +1,23 @@
 # Development Status
 
+## Phase 15 — GENESIS, release candidate 0.2.0-rc.1
+
+The software is ready as a release candidate. Public production deployment is still **BLOCKED**: there is no Linux host or domain.
+
+Verified locally:
+- Backend: 469 passed as owner (Python 3.11) and 470 as the least-privilege runtime role (Python 3.14), both installed from the new hash-pinned universal locks.
+- Frontend: 116/116 unit tests, plus lint, typecheck, tokens and build. Fixture browser suite: 29/29.
+- Audits clean. Release artifacts are reproducible with `SHA256SUMS`.
+- A clean install from those artifacts passed: migrate, diagnostics, browser workflow, backup and restore.
+
+Fixes:
+- Two intermittent tests: an explorer e2e click race, and a Windows Python 3.11 clock-resolution miss in the parser deadline.
+- GPT-OSS 20B: real-question rejections traced to a missing `uncertainty` field. `AI_RESPONSE_FORMAT=json_schema` removed every validator rejection (12/14 cited, 2 `ai_invalid_output`).
+
+Mobile explorer LCP stays FAIL (4.28 s). It is CPU-bound and needs an architectural change.
+
+[Matrix, release checklist and owner actions](docs/PHASE_15_MILESTONES.md).
+
 ## Phase 14 — ORBIT, local candidate
 
 Operations tooling is in place: a scheduled, checksummed backup with a verified restore (23 tables / 299 rows identical, `reconcile --verify` clean), storage and database size metrics, and a runbook for install, upgrade, rollback and recovery. Session restore makes one request fewer, and the explorer prefetches its run data. Lighthouse LCP is unchanged (4.16 s) because the entry bundle is CPU-bound, so that target remains FAIL. Groq GPT-OSS 20B (10/10 cited) and 120B passed real-browser acceptance. OpenAI and Gemini are disabled. Every Linux, systemd, domain and TLS item is **BLOCKED**: no Linux host or domain was available. [Matrix, checklist and priorities](docs/PHASE_14_MILESTONES.md).

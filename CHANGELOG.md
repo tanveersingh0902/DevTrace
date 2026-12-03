@@ -4,6 +4,16 @@ This project records notable changes using [Keep a Changelog](https://keepachang
 
 ## Unreleased — 0.2.0-rc.1 candidate
 
+### Phase 15 — GENESIS
+
+- Add universal, hash-pinned Python locks (`backend/requirements.lock` for runtime, `backend/requirements-dev.lock` for development). CI, `dev setup` and the operations install now use them with `--require-hashes`. They were verified on Python 3.11 and 3.14.
+- Add `scripts/release.py`: reproducible source and frontend archives with `SHA256SUMS`, plus a version-consistency check (`test_release.py`).
+- Fix the parser timeout on Windows with Python 3.11. Its monotonic clock ticks every 15.6 ms, so a parse that finished within one tick could overrun a short deadline. Parser supervision now uses `perf_counter`.
+- Recommend `AI_RESPONSE_FORMAT=json_schema` for Groq. It removed every validator rejection of GPT-OSS 20B real-question answers. Validation is unchanged.
+- Fix an intermittent explorer browser test. The test now focuses the canvas instead of clicking it, because a click could select a moving node that then claimed the first Escape.
+- The AI bench now tells apart a model that obeys an injected canary, one that only quotes it, and one that leaks the prompt.
+- README, SECURITY, CONTRIBUTING, the documentation index, the PR template and the release notes are rewritten for the release candidate. The API design now documents the additive `user` field on login and refresh. [Release readiness](docs/PHASE_15_MILESTONES.md).
+
 ### Phase 14 — ORBIT
 
 - `POST /auth/login` and `/auth/refresh` also return the signed-in `user` (additive). Session restore no longer needs a separate `/auth/me` request, and falls back to it against older servers.

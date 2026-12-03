@@ -36,7 +36,8 @@ SHA=$(git rev-parse --short HEAD)
 sudo git worktree add /opt/devtrace-releases/$SHA $SHA        # or extract a release archive
 cd /opt/devtrace-releases/$SHA
 sudo python3 -m venv backend/.venv
-sudo backend/.venv/bin/pip install -e ./backend         # or --require-hashes -r <your lock>, see below
+sudo backend/.venv/bin/pip install --require-hashes --no-deps -r backend/requirements.lock   # hashed, universal lock
+sudo backend/.venv/bin/pip install --no-deps --no-build-isolation -e ./backend
 (cd frontend && npm ci && npm run build)                                           # npm ci honours package-lock.json
 sudo ln -sfn /opt/devtrace-releases/$SHA /opt/devtrace
 
@@ -52,9 +53,10 @@ sudo cp /opt/devtrace/ops/systemd/devtrace-* /etc/systemd/system/ && sudo system
 sudo systemctl enable --now devtrace-api devtrace-worker@1 devtrace-worker@2 devtrace-backup.timer
 ```
 
-The repository does not ship a hashed Python lock today (`pyproject.toml` ranges + `pip-audit` per phase). For
-reproducible installs, generate one on the build host with `pip-compile --generate-hashes` and keep it with the
-release. The frontend is locked by `package-lock.json`.
+Since Phase 15 `backend/requirements.lock` is a hashed, universal lock (Linux, macOS and Windows; CPython 3.11+)
+that also covers the build backend, so the install above fetches nothing unhashed. It was verified by a clean
+install on Windows (Python 3.11 and 3.14); CI installs from the dev lock on Ubuntu. The frontend is locked by
+`package-lock.json`. From a release, prefer the prebuilt `frontend-dist` archive over building on the server.
 
 ### Edge: Caddy, HTTPS, firewall
 
@@ -71,14 +73,18 @@ ss -ltnp | grep -E ':(5432|8000)\b'        # both must show 127.0.0.1, never 0.0
 The API trusts `X-Forwarded-For` only from `127.0.0.1` (`--forwarded-allow-ips 127.0.0.1`), so the login and
 registration rate limits key on the real client address behind Caddy and cannot be spoofed from outside.
 
-### AI configuration (Phase 14 verified)
+### AI configuration (Phase 15 verified)
 
 ```ini
 AI_PROVIDERS=groq
 AI_MODELS=groq:openai/gpt-oss-20b,groq:openai/gpt-oss-120b
 AI_DEFAULT_MODEL=groq:openai/gpt-oss-20b
+AI_RESPONSE_FORMAT=json_schema
 GROQ_API_KEY=...
 ```
+
+`AI_RESPONSE_FORMAT=json_schema` has Groq enforce the answer schema (strict). In Phase 15 it removed every
+validator rejection of GPT-OSS 20B answers to a real question. Citations are still validated in full.
 
 OpenAI is **off**: the Phase 14 key returned `ai_provider_quota_exhausted` on every request, and `gpt-4o-mini`
 retires on 2027-01-14. Gemini is **off**: no key was available, so it is unverified. Enable either only after it
@@ -203,7 +209,7 @@ also returned as `X-Request-ID`. Worker lines carry `job_id` and `worker_id`.
 | Jobs stay `QUEUED` | `systemctl status 'devtrace-worker@*'`; `oldest_ready_seconds` | Start workers. Check `JOB_MAX_ACTIVE_PER_PROJECT` |
 | Job failed with memory / timeout | Job error code in the UI or API | Repository exceeds `ANALYSIS_MEMORY_MB` / deadlines. `MemoryMax=2G` is the hard backstop |
 | AI "unavailable" | Diagnostics `ai` check; `GET /api/v1/ai/status` (signed in) | Key missing or rejected, model retired, or not in `AI_MODELS` |
-| AI answers rejected | Logs: `ai_invalid_output`, `ai_invalid_citations` | Expected when a model does not ground its answer. Answers are never shown uncited. Switch the default to `groq:openai/gpt-oss-20b` (10/10 in Phase 14) |
+| AI answers rejected | Logs: `ai_invalid_output`, `ai_invalid_citations` | Expected when a model does not ground its answer. Answers are never shown uncited. Set `AI_RESPONSE_FORMAT=json_schema` and use `groq:openai/gpt-oss-20b` as the default (Phase 15) |
 | `ai_provider_quota_exhausted` | Provider console | Billing or quota on the provider account. Remove the provider from `AI_PROVIDERS` until fixed |
 | Disk filling | `devtrace_storage_free_bytes`; `reconcile` dry run | Review orphans, then `reconcile --apply` (deletes only unreferenced entries older than `STORAGE_GRACE_HOURS`) |
 | Snapshot hash mismatch | `reconcile --verify` exit 1 | Storage corruption: restore the affected snapshot directory from the backup mirror, then verify again |

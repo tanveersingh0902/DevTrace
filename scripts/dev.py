@@ -44,7 +44,9 @@ def main():
         prerequisites()
         if not PYTHON.exists():
             run([sys.executable, "-m", "venv", ROOT / "backend/.venv"])
-        run([PYTHON, "-m", "pip", "install", "-e", "./backend[dev]"])
+        # Phase 15: the same hashed, universal lock CI and releases use, so every machine gets the tested versions.
+        run([PYTHON, "-m", "pip", "install", "--require-hashes", "--no-deps", "-r", "backend/requirements-dev.lock"])
+        run([PYTHON, "-m", "pip", "install", "--no-deps", "--no-build-isolation", "-e", "./backend"])
         run([require("npm.cmd" if os.name == "nt" else "npm"), "ci"], ROOT / "frontend")
         if not (ROOT / ".env").exists():
             shutil.copyfile(ROOT / ".env.example", ROOT / ".env")
